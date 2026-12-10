@@ -12,7 +12,6 @@ const ASSETS_DIR = path.resolve(__dirname, '../assets');
 const OUT_PNG = path.join(ASSETS_DIR, 'icon.png');
 const OUT_ICO = path.join(ASSETS_DIR, 'icon.ico');
 
-// Pure-Node PNG decoder (8-bit RGBA/RGB/Gray+Alpha) + bilinear resampler + PNG-in-ICO builder
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 const CRC_TABLE = (() => {
@@ -164,8 +163,8 @@ function encodePng(width, height, rgba) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
@@ -173,7 +172,7 @@ function encodePng(width, height, rgba) {
   const stride = width * 4;
   const raw = Buffer.alloc(height * (stride + 1));
   for (let y = 0; y < height; y++) {
-    raw[y * (stride + 1)] = 0; // filter 0 (None)
+    raw[y * (stride + 1)] = 0;
     rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
   const compressed = zlib.deflateSync(raw, { level: 9 });
@@ -186,10 +185,9 @@ function encodePng(width, height, rgba) {
 }
 
 function encodeIco(pngFrames) {
-  // ICONDIR header (6 bytes) + N * ICONDIRENTRY (16 bytes each)
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reserved
-  header.writeUInt16LE(1, 2); // type = 1 (ICO)
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
   header.writeUInt16LE(pngFrames.length, 4);
 
   const entries = [];
@@ -197,12 +195,12 @@ function encodeIco(pngFrames) {
 
   for (const { size, png } of pngFrames) {
     const entry = Buffer.alloc(16);
-    entry[0] = size >= 256 ? 0 : size; // width (0 means 256)
-    entry[1] = size >= 256 ? 0 : size; // height (0 means 256)
-    entry[2] = 0; // color palette count
-    entry[3] = 0; // reserved
-    entry.writeUInt16LE(1, 4); // color planes
-    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry[0] = size >= 256 ? 0 : size;
+    entry[1] = size >= 256 ? 0 : size;
+    entry[2] = 0;
+    entry[3] = 0;
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
     entry.writeUInt32LE(png.length, 8);
     entry.writeUInt32LE(offset, 12);
     entries.push(entry);
@@ -226,3 +224,4 @@ const frames = icoSizes.map((size) => ({
 fs.writeFileSync(OUT_ICO, encodeIco(frames));
 
 console.log(`Generated icons successfully:\n - ${OUT_PNG} (${png512.length} bytes)\n - ${OUT_ICO} (${fs.statSync(OUT_ICO).size} bytes, ${icoSizes.join('/')}px)`);
+

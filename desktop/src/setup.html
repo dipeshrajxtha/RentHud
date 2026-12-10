@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RentHub Desktop — Database & Environment Setup</title>
+  <style>
+    :root {
+      --navy: #0B1B2B;
+      --slate: #475569;
+      --muted: #64748B;
+      --blue: #1565C0;
+      --blue-bright: #2196F3;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --border: #E2E8F0;
+      --ok-bg: #ECFDF5;
+      --ok-fg: #065F46;
+      --ok-border: #A7F3D0;
+      --warn-bg: #FFFBEB;
+      --warn-fg: #92400E;
+      --warn-border: #FDE68A;
+      --err-bg: #FEF2F2;
+      --err-fg: #991B1B;
+      --err-border: #FECACA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.5;
+    }
+    .shell {
+      max-width: 820px;
+      margin: 32px auto;
+      padding: 0 20px 40px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--slate);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+      margin-bottom: 18px;
+    }
+    .banner {
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      margin-bottom: 18px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+    .banner.ok {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
+    .banner.err {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: var(--err-fg);
+    }
+    .tabs {
+      display: inline-flex;
+      background: #F1F5F9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--slate);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .full {
+      grid-column: 1 / -1;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate);
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="password"], input[type="number"] {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      font-size: 13px;
+      color: var(--navy);
+      background: #fff;
+    }
+    input:focus {
+      outline: 2px solid rgba(33, 150, 243, 0.25);
+      border-color: var(--blue);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    button.btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover:not(:disabled) {
+      background: #F1F5F9;
+    }
+    button.btn.primary {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+    button.btn.primary:hover:not(:disabled) {
+      background: #132D45;
+    }
+    button.btn.blue {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    button.btn.blue:hover:not(:disabled) {
+      background: #0D47A1;
+    }
+    button.btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .stat {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .stat-k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .stat-v {
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    code {
+      background: #F1F5F9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="header">
+      <div class="brand">
+        <img id="brand-icon" src="../assets/icon.png" alt="RentHub" />
+        <div>
+          <h1>RentHub Desktop Setup</h1>
+          <span>PostgreSQL + PostGIS Connection &amp; Local Runtime Configuration</span>
+        </div>
+      </div>
+      <span class="badge" id="app-version">v1.0.0</span>
+    </div>
+
+    <div id="status-banner" class="banner">
+      Checking database connection and schema status...
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="mode-fields-btn">Host &amp; Credentials</button>
+        <button type="button" class="tab-btn" id="mode-url-btn">Connection URL (DATABASE_URL)</button>
+      </div>
+
+      <div id="fields-pane" class="grid">
+        <div>
+          <label for="db-host">PostgreSQL Host</label>
+          <input id="db-host" type="text" placeholder="localhost" />
+        </div>
+        <div>
+          <label for="db-port">Port</label>
+          <input id="db-port" type="number" placeholder="5432" />
+        </div>
+        <div>
+          <label for="db-name">Database Name</label>
+          <input id="db-name" type="text" placeholder="renthub_dev" />
+        </div>
+        <div>
+          <label for="db-user">Username</label>
+          <input id="db-user" type="text" placeholder="postgres" />
+        </div>
+        <div>
+          <label for="db-password">Password</label>
+          <input id="db-password" type="password" placeholder="Enter PostgreSQL password" />
+        </div>
+        <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+          <label class="checkbox-row">
+            <input id="db-ssl" type="checkbox" />
+            <span>Enable SSL (required for hosted cloud PostgreSQL)</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="url-pane" class="grid" style="display:none;">
+        <div class="full">
+          <label for="database-url">PostgreSQL Connection String (DATABASE_URL)</label>
+          <input id="database-url" type="password" placeholder="postgresql://postgres:password@localhost:5432/renthub_dev" />
+          <div class="hint">Supports both local PostGIS servers and hosted TLS PostgreSQL URLs.</div>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+
+      <div class="grid">
+        <div>
+          <label for="gemini-key">Gemini API Key (Optional)</label>
+          <input id="gemini-key" type="password" placeholder="Leave empty for built-in Nepali rule assistant" />
+        </div>
+        <div>
+          <label for="google-client-id">Google OAuth Client ID (Optional)</label>
+          <input id="google-client-id" type="text" placeholder="Optional for federated Google sign-in" />
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="stat">
+          <div class="stat-k">PostgreSQL Engine</div>
+          <div class="stat-v" id="stat-pg">Not tested</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">PostGIS Extension</div>
+          <div class="stat-v" id="stat-postgis">Not tested</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Schema Tables</div>
+          <div class="stat-v" id="stat-schema">Unknown</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="btn-test">Test Connection</button>
+        <button type="button" class="btn blue" id="btn-migrate">Apply Migrations (00001–00009)</button>
+        <button type="button" class="btn primary" id="btn-launch">Save &amp; Launch RentHub</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:16px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div class="hint" style="margin:0;">
+          Credentials are saved strictly on your computer at <code id="env-path">%APPDATA%\RentHub\renthub.env</code> — never bundled in the EXE.<br/>
+          For a fresh local database using Docker Desktop, run <code>docker compose up -d</code> in your project folder, then connect to <code>localhost:5432</code>.
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" id="btn-open-data" style="padding:6px 10px;font-size:12px;">Open App Data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const banner = document.getElementById('status-banner');
+    const modeFieldsBtn = document.getElementById('mode-fields-btn');
+    const modeUrlBtn = document.getElementById('mode-url-btn');
+    const fieldsPane = document.getElementById('fields-pane');
+    const urlPane = document.getElementById('url-pane');
+    let connectionMode = 'fields';
+
+    function setBanner(type, text) {
+      banner.className = 'banner' + (type === 'ok' ? ' ok' : type === 'err' ? ' err' : '');
+      banner.textContent = text;
+    }
+
+    function setMode(mode) {
+      connectionMode = mode;
+      const isFields = mode === 'fields';
+      fieldsPane.style.display = isFields ? 'grid' : 'none';
+      urlPane.style.display = isFields ? 'none' : 'grid';
+      modeFieldsBtn.classList.toggle('active', isFields);
+      modeUrlBtn.classList.toggle('active', !isFields);
+    }
+
+    modeFieldsBtn.addEventListener('click', () => setMode('fields'));
+    modeUrlBtn.addEventListener('click', () => setMode('url'));
+
+    function readDraft() {
+      return {
+        mode: connectionMode,
+        databaseUrl: document.getElementById('database-url').value.trim(),
+        dbHost: document.getElementById('db-host').value.trim() || 'localhost',
+        dbPort: document.getElementById('db-port').value.trim() || '5432',
+        dbName: document.getElementById('db-name').value.trim() || 'renthub_dev',
+        dbUser: document.getElementById('db-user').value.trim() || 'postgres',
+        dbPassword: document.getElementById('db-password').value,
+        dbSsl: document.getElementById('db-ssl').checked,
+        geminiApiKey: document.getElementById('gemini-key').value.trim(),
+        googleClientId: document.getElementById('google-client-id').value.trim(),
+      };
+    }
+
+    function applyStatusUI(res) {
+      if (!res) return;
+      document.getElementById('stat-pg').textContent = res.connected ? 'Connected' : 'Disconnected';
+      document.getElementById('stat-postgis').textContent = res.postgisVersion ? 'Enabled' : (res.connected ? 'Needs migration' : 'Unknown');
+      if (res.connected) {
+        const pending = Number(res.pendingMigrations || 0);
+        document.getElementById('stat-schema').textContent = res.schemaReady
+          ? (pending > 0 ? `Ready (${pending} pending)` : 'Up to date')
+          : 'Not initialized';
+      } else {
+        document.getElementById('stat-schema').textContent = 'Unavailable';
+      }
+    }
+
+    function setBusy(busy) {
+      for (const id of ['btn-test', 'btn-migrate', 'btn-launch']) {
+        document.getElementById(id).disabled = busy;
+      }
+    }
+
+    async function init() {
+      const state = await window.renthubDesktop.getState();
+      document.getElementById('app-version').textContent = 'v' + state.version;
+      document.getElementById('env-path').textContent = state.envFilePath;
+
+      if (state.config.databaseUrl) {
+        setMode('url');
+        document.getElementById('database-url').value = state.config.databaseUrl;
+      } else {
+        setMode('fields');
+      }
+
+      document.getElementById('db-host').value = state.config.dbHost || 'localhost';
+      document.getElementById('db-port').value = state.config.dbPort || '5432';
+      document.getElementById('db-name').value = state.config.dbName || 'renthub_dev';
+      document.getElementById('db-user').value = state.config.dbUser || 'postgres';
+      document.getElementById('db-password').value = state.config.dbPassword || '';
+      document.getElementById('db-ssl').checked = Boolean(state.config.dbSsl);
+      document.getElementById('gemini-key').value = state.config.geminiApiKey || '';
+      document.getElementById('google-client-id').value = state.config.googleClientId || '';
+
+      if (state.initialReason) {
+        setBanner(state.initialStatusType || 'warn', state.initialReason);
+      } else if (state.lastDbCheck) {
+        applyStatusUI(state.lastDbCheck);
+      }
+
+      if (state.lastDbCheck) applyStatusUI(state.lastDbCheck);
+    }
+
+    document.getElementById('btn-test').addEventListener('click', async () => {
+      setBusy(true);
+      setBanner('warn', 'Testing PostgreSQL and PostGIS connectivity...');
+      try {
+        const res = await window.renthubDesktop.testConnection(readDraft());
+        applyStatusUI(res);
+        if (res.connected) {
+          setBanner('ok', res.schemaReady
+            ? 'Connected to PostgreSQL + PostGIS cleanly. Ready to launch RentHub!'
+            : 'PostgreSQL connected! Click "Apply Migrations (00001–00009)" to create RentHub tables.');
+        } else {
+          setBanner('err', 'Connection failed: ' + (res.error || 'Could not reach PostgreSQL. Check host, port, and password.'));
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    document.getElementById('btn-migrate').addEventListener('click', async () => {
+      setBusy(true);
+      setBanner('warn', 'Applying Kysely schema & RLS migrations (00001–00009)...');
+      try {
+        const res = await window.renthubDesktop.runMigrations(readDraft());
+        if (res.ok) {
+          const check = await window.renthubDesktop.testConnection(readDraft());
+          applyStatusUI(check);
+          setBanner('ok', 'All pending migrations executed cleanly! Click "Save & Launch RentHub" to continue.');
+        } else {
+          setBanner('err', 'Migration failed: ' + (res.error || 'Ensure PostGIS is installed and database user has CREATE EXTENSION permissions.'));
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    document.getElementById('btn-launch').addEventListener('click', async () => {
+      setBusy(true);
+      setBanner('warn', 'Saving local settings and starting RentHub desktop server...');
+      try {
+        const res = await window.renthubDesktop.saveAndLaunch(readDraft());
+        if (!res.ok) {
+          setBanner('err', res.error || 'Unable to start RentHub against configured PostgreSQL server.');
+          setBusy(false);
+        }
+      } catch (err) {
+        setBanner('err', err.message || 'Launch failed.');
+        setBusy(false);
+      }
+    });
+
+    document.getElementById('btn-open-data').addEventListener('click', () => {
+      window.renthubDesktop.openDataDir();
+    });
+
+    init();
+  </script>
+</body>
+</html>

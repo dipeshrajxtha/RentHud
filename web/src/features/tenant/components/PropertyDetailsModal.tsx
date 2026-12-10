@@ -74,9 +74,7 @@ export function PropertyDetailsModal({
   onSelectUnitToApply,
   surveyMatch,
 }: PropertyDetailsModalProps) {
-  if (!property) return null;
-
-  const [currentProperty, setCurrentProperty] = useState<PropertyListing>(property);
+  const [currentProperty, setCurrentProperty] = useState<PropertyListing | null>(property);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   const [reviewsData, setReviewsData] = useState<PropertyReviewsResponse | null>(null);
@@ -85,49 +83,60 @@ export function PropertyDetailsModal({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    if (!property) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 60);
     return () => {
       window.clearTimeout(timer);
       previousFocus?.focus?.();
     };
-  }, []);
+  }, [property?.id]);
 
   // Sync state and fetch fresh details from API if available
   useEffect(() => {
+    if (!property) {
+      setCurrentProperty(null);
+      return;
+    }
+
+    let cancelled = false;
     setCurrentProperty(property);
     setActivePhotoIndex(0);
 
-    if (property?.units?.length > 0) {
+    if (property.units?.length > 0) {
       const firstAvail = property.units.find((u) => u.availabilityStatus === 'AVAILABLE') || property.units[0];
       setSelectedUnitId(firstAvail.id);
     }
 
-    if (property?.id) {
+    if (property.id) {
       tenantService.getPropertyById(property.id).then((full) => {
-        if (full) {
-          setCurrentProperty(full);
-          if (full.units?.length > 0) {
-            const firstAvail = full.units.find((u) => u.availabilityStatus === 'AVAILABLE') || full.units[0];
-            setSelectedUnitId(firstAvail.id);
-          }
+        if (cancelled || !full) return;
+        setCurrentProperty(full);
+        if (full.units?.length > 0) {
+          const firstAvail = full.units.find((u) => u.availabilityStatus === 'AVAILABLE') || full.units[0];
+          setSelectedUnitId(firstAvail.id);
         }
       });
 
       setLoadingReviews(true);
       tenantService.getPropertyReviews(property.id).then((res) => {
+        if (cancelled) return;
         setReviewsData(res);
         setLoadingReviews(false);
       });
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [property?.id]);
 
   // Combine property photos and fallback
   const photos = useMemo(() => {
-    if (currentProperty.photos && currentProperty.photos.length > 0) {
+    if (currentProperty?.photos && currentProperty.photos.length > 0) {
       return currentProperty.photos;
     }
-    if (currentProperty.coverPhotoUrl) {
+    if (currentProperty?.coverPhotoUrl) {
       return [{ id: '0', url: currentProperty.coverPhotoUrl, isCover: true, caption: 'Main Property View' }];
     }
     return [
@@ -138,15 +147,17 @@ export function PropertyDetailsModal({
         caption: 'Residential property',
       },
     ];
-  }, [currentProperty.photos, currentProperty.coverPhotoUrl]);
+  }, [currentProperty?.photos, currentProperty?.coverPhotoUrl]);
 
   // Find currently selected unit
   const selectedUnit = useMemo(() => {
+    if (!currentProperty?.units?.length) return null;
     return currentProperty.units.find((u) => u.id === selectedUnitId) || currentProperty.units[0] || null;
-  }, [currentProperty.units, selectedUnitId]);
+  }, [currentProperty?.units, selectedUnitId]);
 
   // Keyboard navigation for photo gallery
   useEffect(() => {
+    if (!property) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
         const panel = panelRef.current;
@@ -182,7 +193,9 @@ export function PropertyDetailsModal({
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = originalOverflow;
     };
-  }, [photos.length, onClose]);
+  }, [property, photos.length, onClose]);
+
+  if (!property || !currentProperty) return null;
 
   const coords = currentProperty.location ?? { latitude: 27.708, longitude: 85.32 };
 

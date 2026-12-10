@@ -244,10 +244,23 @@ describe('Lease & Digital Agreement Management (/api/tenancy/leases)', () => {
   // 4. Signing flow — partial → full activation
   // ──────────────────────────────────────────────────────────────────────────
   describe('POST /api/tenancy/leases/:id/sign — digital signature flow', () => {
+    const validSignature = '/uploads/signatures/test-signature-seal.png';
+
+    it('rejects signing without a compulsory digital signature (400)', async () => {
+      const res = await request(app)
+        .post(`/api/tenancy/leases/${leaseId}/sign`)
+        .set('Authorization', `Bearer ${tenantToken}`)
+        .send({});
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+
     it('unrelated user cannot sign a lease they are not party to (403)', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${leaseId}/sign`)
-        .set('Authorization', `Bearer ${unrelatedTenantToken}`);
+        .set('Authorization', `Bearer ${unrelatedTenantToken}`)
+        .send({ signatureData: validSignature });
 
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
@@ -257,7 +270,8 @@ describe('Lease & Digital Agreement Management (/api/tenancy/leases)', () => {
     it('tenant signs first: status remains pending_signature, tenantSignedAt is set', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${leaseId}/sign`)
-        .set('Authorization', `Bearer ${tenantToken}`);
+        .set('Authorization', `Bearer ${tenantToken}`)
+        .send({ signatureData: validSignature });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -270,7 +284,8 @@ describe('Lease & Digital Agreement Management (/api/tenancy/leases)', () => {
     it('tenant signing a second time returns 409 Conflict (idempotency guard)', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${leaseId}/sign`)
-        .set('Authorization', `Bearer ${tenantToken}`);
+        .set('Authorization', `Bearer ${tenantToken}`)
+        .send({ signatureData: validSignature });
 
       expect(res.status).toBe(409);
       expect(res.body.success).toBe(false);
@@ -280,7 +295,8 @@ describe('Lease & Digital Agreement Management (/api/tenancy/leases)', () => {
     it('landlord signs second: atomically activates lease, sets signedAt, unit transitions to ON_RENT', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${leaseId}/sign`)
-        .set('Authorization', `Bearer ${landlordToken}`);
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({ signatureData: validSignature });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -301,7 +317,8 @@ describe('Lease & Digital Agreement Management (/api/tenancy/leases)', () => {
     it('cannot sign an already active lease (400)', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${leaseId}/sign`)
-        .set('Authorization', `Bearer ${landlordToken}`);
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({ signatureData: validSignature });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);

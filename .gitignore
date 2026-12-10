@@ -90,3 +90,7 @@ haikei-generated/
 # ── Local Uploads ──
 uploads/
 server/uploads/
+
+# ── Desktop Packaging Artifacts ──
+desktop/build-resources/
+desktop/release/

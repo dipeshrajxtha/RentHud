@@ -48,7 +48,7 @@ interface ProfileSettingsViewProps {
 type SettingsTab = 'profile' | 'preferences' | 'notifications' | 'security';
 
 export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewProps) {
-  const { user, signOut } = useAuth();
+  const { user, accessToken, signOut } = useAuth();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const [name, setName] = useState(user?.name ?? '');
@@ -57,6 +57,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
   const [permanentAddress, setPermanentAddress] = useState('Kathmandu Metropolitan City, Ward 10');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Notification Preferences State
   const [notifications, setNotifications] = useState({
@@ -72,10 +73,14 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
+    setSaveError(null);
+    setSaveSuccess(false);
     try {
-      await tenantService.updateProfile({ name, phone });
+      await tenantService.updateProfile({ name, phone }, accessToken);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to save profile changes');
     } finally {
       setIsSaving(false);
     }
@@ -224,8 +229,13 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                 </div>
 
                 {/* Submit Row */}
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                  {saveSuccess ? (
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                  {saveError ? (
+                    <span role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {saveError}
+                    </span>
+                  ) : saveSuccess ? (
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       Profile updated successfully

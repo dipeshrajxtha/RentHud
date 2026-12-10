@@ -5,6 +5,7 @@ import { createTestDatabase, type TestDbInstance } from '../helpers/test-db.js';
 import { createTestApp } from '../helpers/test-app.js';
 import * as coreSchema from '../../db/migrations/20260916000001_core_schema.js';
 import * as leaseSignaturesMigration from '../../db/migrations/20260922000002_lease_signatures.js';
+import * as maintenanceAndPaymentsMigration from '../../db/migrations/20261006000001_maintenance_and_payments.js';
 import * as leaseSignatureMediaMigration from '../../db/migrations/20261013000001_lease_signature_media.js';
 import { signAccessToken } from '../../src/common/utils/jwt.js';
 
@@ -23,6 +24,7 @@ describe('Landlord Property & Unit Management (/api/properties)', () => {
     testDb = await createTestDatabase();
     await coreSchema.up(testDb.db);
     await leaseSignaturesMigration.up(testDb.db);
+    await maintenanceAndPaymentsMigration.up(testDb.db);
     await leaseSignatureMediaMigration.up(testDb.db);
     app = createTestApp(testDb.db);
 
@@ -390,7 +392,8 @@ describe('Landlord Property & Unit Management (/api/properties)', () => {
     it('step 5: tenant signs lease digitally', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${lifecycleLeaseId}/sign`)
-        .set('Authorization', `Bearer ${tenantToken}`);
+        .set('Authorization', `Bearer ${tenantToken}`)
+        .send({ signatureData: '/uploads/signatures/test-tenant-sign.png' });
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('pending_signature');
@@ -401,7 +404,8 @@ describe('Landlord Property & Unit Management (/api/properties)', () => {
     it('step 6: landlord signs lease digitally → atomically activates lease and sets unit to ON_RENT', async () => {
       const res = await request(app)
         .post(`/api/tenancy/leases/${lifecycleLeaseId}/sign`)
-        .set('Authorization', `Bearer ${landlord1Token}`);
+        .set('Authorization', `Bearer ${landlord1Token}`)
+        .send({ signatureData: '/uploads/signatures/test-landlord-sign.png' });
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('active');

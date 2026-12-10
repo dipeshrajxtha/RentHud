@@ -8,7 +8,7 @@
  * - Legal non-binding trust notice
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, MessageSquare, ShieldCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import type { PropertyListing, UnitDetail, RentalApplication } from '@/types/tenant';
 import { tenantService } from '@/features/tenant/tenant.service';
@@ -29,9 +29,7 @@ export function RentalApplicationModal({
   onClose,
   onApplicationSubmitted,
 }: RentalApplicationModalProps) {
-  if (!property || !selectedUnit) return null;
-
-  const [activeUnit, setActiveUnit] = useState<UnitDetail>(selectedUnit);
+  const [activeUnit, setActiveUnit] = useState<UnitDetail | null>(selectedUnit);
   const [proposedMoveIn, setProposedMoveIn] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
@@ -43,6 +41,14 @@ export function RentalApplicationModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<RentalApplication | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveUnit(selectedUnit);
+    setSubmittedApp(null);
+    setErrorMsg(null);
+  }, [selectedUnit]);
+
+  if (!property || !selectedUnit || !activeUnit) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

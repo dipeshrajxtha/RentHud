@@ -166,6 +166,7 @@ export function TenantDashboard() {
   const [selectedPropertyDetails, setSelectedPropertyDetails] = useState<PropertyListing | null>(null);
   const [applyModalData, setApplyModalData] = useState<{ property: PropertyListing; unit: UnitDetail } | null>(null);
   const [isLeaseModalOpen, setIsLeaseModalOpen] = useState(false);
+  const [selectedLeaseForModal, setSelectedLeaseForModal] = useState<LeaseAgreement | null>(null);
   const [isEarlyTerminationModalOpen, setIsEarlyTerminationModalOpen] = useState(false);
   const [selectedPaymentForPay, setSelectedPaymentForPay] = useState<PaymentRecord | null>(null);
   const [selectedPaymentForReceipt, setSelectedPaymentForReceipt] = useState<PaymentRecord | null>(null);
@@ -208,8 +209,11 @@ export function TenantDashboard() {
       setSavedIds(saved);
       setApplications(apps);
       setLeases(leases);
-      // Prioritize active tenancy first, then pending signature
-      const active = leases.find((l) => l.status === 'active') || leases[0] || null;
+      // Prioritize active tenancy first, then pending signature (never stale historical leases)
+      const active =
+        leases.find((l) => l.status === 'active') ||
+        leases.find((l) => l.status === 'pending_signature') ||
+        null;
       setActiveLease(active);
       setPayments(pmts);
       setMaintenanceTickets(maint);
@@ -279,8 +283,11 @@ export function TenantDashboard() {
       setKycWarningOpen(true);
       return;
     }
-    // Prevent duplicate booking if tenant already has an active tenancy
-    if (activeLease && activeLease.status === 'active') {
+    // Prevent duplicate booking if tenant already has an active or pending tenancy
+    const blockingLease = leases.find(
+      (l) => l.status === 'active' || l.status === 'pending_signature'
+    );
+    if (blockingLease) {
       setActiveTenancyWarning(true);
       return;
     }
@@ -370,11 +377,18 @@ export function TenantDashboard() {
 
           {/* Center: current context */}
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 md:flex">
-            {activeLease ? (
+            {activeLease?.status === 'active' ? (
               <>
                 <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
                 <span>
                   Resident at <strong className="text-slate-900">{activeLease.propertyTitle}</strong> ({activeLease.unitIdentifier})
+                </span>
+              </>
+            ) : activeLease?.status === 'pending_signature' ? (
+              <>
+                <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+                <span>
+                  Lease awaiting signature at <strong className="text-slate-900">{activeLease.propertyTitle}</strong>
                 </span>
               </>
             ) : (
@@ -968,7 +982,10 @@ export function TenantDashboard() {
                 leases={leases}
                 activeLease={activeLease}
                 onRefresh={loadData}
-                onOpenLeaseModal={() => setIsLeaseModalOpen(true)}
+                onOpenLeaseModal={(leaseToOpen) => {
+                  setSelectedLeaseForModal(leaseToOpen ?? activeLease);
+                  setIsLeaseModalOpen(true);
+                }}
                 onNavigateToResidentHub={() => setActiveTab('tenancy')}
                 onBrowseMore={() => setActiveTab('discover')}
               />
@@ -980,7 +997,10 @@ export function TenantDashboard() {
                 lease={activeLease}
                 payments={payments}
                 maintenanceTickets={maintenanceTickets}
-                onOpenLeaseModal={() => setIsLeaseModalOpen(true)}
+                onOpenLeaseModal={() => {
+                  setSelectedLeaseForModal(activeLease);
+                  setIsLeaseModalOpen(true);
+                }}
                 onOpenPayRentModal={() => {
                   const pending = payments.find((p) => p.status === 'PENDING') || payments[0];
                   if (pending) setSelectedPaymentForPay(pending);
@@ -1114,10 +1134,16 @@ export function TenantDashboard() {
       )}
       {isLeaseModalOpen && (
         <LeaseAgreementModal
-          lease={activeLease}
-          onClose={() => setIsLeaseModalOpen(false)}
+          lease={selectedLeaseForModal ?? activeLease}
+          onClose={() => {
+            setIsLeaseModalOpen(false);
+            setSelectedLeaseForModal(null);
+          }}
           onSigned={(updated) => {
-            setActiveLease(updated);
+            setSelectedLeaseForModal(updated);
+            if (updated.status === 'active' || updated.status === 'pending_signature') {
+              setActiveLease(updated);
+            }
             void loadData();
           }}
         />
@@ -1191,8 +1217,9 @@ export function TenantDashboard() {
         <EarlyTerminationModal
           lease={activeLease}
           onClose={() => setIsEarlyTerminationModalOpen(false)}
-          onTerminated={(updated) => {
-            setActiveLease(updated);
+          onTerminated={() => {
+            setActiveLease(null);
+            void loadData();
           }}
         />
       )}

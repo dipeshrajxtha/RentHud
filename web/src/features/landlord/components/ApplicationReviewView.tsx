@@ -131,9 +131,9 @@ export function ApplicationReviewView({
           {filtered.map((app) => {
             const isPending = app.status === 'pending';
             const isApproved = app.status === 'approved';
-            const appLease = leases.find(
-              (l) => l.rentalRequestId === app.id || l.unitId === app.unit?.id
-            );
+            const appLease = isApproved
+              ? leases.find((l) => l.rentalRequestId === app.id)
+              : undefined;
             const isLeaseActive = appLease?.status === 'active';
             const isAwaitingTenant =
               appLease?.status === 'pending_signature' &&

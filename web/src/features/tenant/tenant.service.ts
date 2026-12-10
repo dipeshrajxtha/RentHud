@@ -427,7 +427,9 @@ export const tenantService = {
   },
 
   async cancelApplication(applicationId: string, accessToken?: string | null): Promise<void> {
-    if (!accessToken) return;
+    if (!accessToken) {
+      throw new Error('Authentication required to cancel application');
+    }
 
     const res = await fetch(`/api/tenancy/requests/${applicationId}/cancel`, {
       method: 'POST',
@@ -867,15 +869,24 @@ export const tenantService = {
     data: { name?: string; phone?: string; avatar_url?: string },
     accessToken?: string | null
   ): Promise<void> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    if (!accessToken) {
+      throw new Error('Authentication required to update profile');
+    }
 
-    await fetch('/api/users/me', {
+    const res = await fetch('/api/users/me', {
       method: 'PATCH',
-      headers,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
       credentials: 'include',
       body: JSON.stringify(data),
     });
+
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json.error?.message || 'Failed to update profile');
+    }
   },
 
   // ── Verified Property Reviews ───────────────────────────────────────────

@@ -20,6 +20,7 @@ import {
   Clock,
 } from 'lucide-react';
 import type { RentalApplication, LeaseAgreement } from '@/types/tenant';
+import { useAuth } from '@/features/auth/AuthContext';
 import { tenantService } from '@/features/tenant/tenant.service';
 import { ModernModal } from '@/components/ui';
 
@@ -28,7 +29,7 @@ interface ApplicationTrackingViewProps {
   leases?: LeaseAgreement[];
   activeLease?: LeaseAgreement | null;
   onRefresh: () => void;
-  onOpenLeaseModal: () => void;
+  onOpenLeaseModal: (lease?: LeaseAgreement) => void;
   onNavigateToResidentHub?: () => void;
   onBrowseMore: () => void;
 }
@@ -42,16 +43,21 @@ export function ApplicationTrackingView({
   onNavigateToResidentHub,
   onBrowseMore,
 }: ApplicationTrackingViewProps) {
+  const { accessToken } = useAuth();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const pendingCancelApp = applications.find((app) => app.id === pendingCancelId) ?? null;
 
   const handleCancel = async (id: string) => {
     setCancellingId(id);
+    setCancelError(null);
     try {
-      await tenantService.cancelApplication(id);
+      await tenantService.cancelApplication(id, accessToken);
       setPendingCancelId(null);
       onRefresh();
+    } catch (err: any) {
+      setCancelError(err?.message || 'Failed to cancel application.');
     } finally {
       setCancellingId(null);
     }
@@ -66,22 +72,25 @@ export function ApplicationTrackingView({
   ];
 
   function getAssociatedLease(app: RentalApplication): LeaseAgreement | null {
-    const found = leases.find(
-      (l) => l.rentalRequestId === app.id || l.unitId === app.unit?.id
-    );
+    // Only approved applications can ever map to a generated lease agreement.
+    // Pending, rejected, or cancelled applications must never inherit an active or prior lease.
+    if (app.status !== 'approved') {
+      return null;
+    }
+    const found = leases.find((l) => l.rentalRequestId === app.id);
     if (found) return found;
-    if (activeLease && (activeLease.rentalRequestId === app.id || activeLease.unitId === app.unit?.id)) {
+    if (activeLease && activeLease.rentalRequestId === app.id) {
       return activeLease;
     }
-    return activeLease ?? null;
+    return null;
   }
 
   function getStepIndex(app: RentalApplication, lease: LeaseAgreement | null): number {
     if (app.status === 'rejected' || app.status === 'cancelled') {
       return 0;
     }
-    if (lease && (lease.status === 'active' || lease.status === 'terminated_early')) {
-      return 4; // Step 5: Active Tenancy complete (or was active before termination)
+    if (lease && (lease.status === 'active' || lease.status === 'completed' || lease.status === 'terminated_early')) {
+      return 4; // Step 5: Tenancy executed / concluded
     }
     // Both parties signed but status may not have refreshed yet
     if (lease && lease.tenantSignedAt && lease.landlordSignedAt) {
@@ -140,11 +149,16 @@ export function ApplicationTrackingView({
           const isCancelled = app.status === 'cancelled';
           const isRejected = app.status === 'rejected';
           const isApproved = app.status === 'approved';
-          const isLeaseActive = associatedLease?.status === 'active' || associatedLease?.status === 'terminated_early';
+          const isLeaseActive = associatedLease?.status === 'active';
+          const isLeaseEnded =
+            associatedLease?.status === 'completed' ||
+            associatedLease?.status === 'terminated_early';
           const isTenantSigned = Boolean(associatedLease?.tenantSignedAt);
           const isLandlordSigned = Boolean(associatedLease?.landlordSignedAt);
-          const isAwaitingLandlord = isTenantSigned && !isLandlordSigned;
-          const isNeedsTenantSign = isApproved && !isTenantSigned;
+          const isAwaitingLandlord =
+            isApproved && !isLeaseActive && !isLeaseEnded && isTenantSigned && !isLandlordSigned;
+          const isNeedsTenantSign =
+            isApproved && !isLeaseActive && !isLeaseEnded && !isTenantSigned;
 
           return (
             <motion.div
@@ -176,6 +190,10 @@ export function ApplicationTrackingView({
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-600" />
                           ACTIVE TENANCY
+                        </span>
+                      ) : isLeaseEnded ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                          {associatedLease?.status === 'terminated_early' ? 'TERMINATED EARLY' : 'COMPLETED'}
                         </span>
                       ) : isAwaitingLandlord ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
@@ -310,7 +328,7 @@ export function ApplicationTrackingView({
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
-                        onClick={onOpenLeaseModal}
+                        onClick={() => onOpenLeaseModal(associatedLease ?? undefined)}
                         className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition-colors"
                       >
                         <FileText className="w-3.5 h-3.5" />
@@ -318,7 +336,7 @@ export function ApplicationTrackingView({
                       </button>
                       <button
                         type="button"
-                        onClick={onNavigateToResidentHub ?? onOpenLeaseModal}
+                        onClick={onNavigateToResidentHub ?? (() => onOpenLeaseModal(associatedLease ?? undefined))}
                         className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs transition-colors"
                       >
                         <Home className="w-3.5 h-3.5" />
@@ -326,10 +344,23 @@ export function ApplicationTrackingView({
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  ) : isLeaseEnded ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenLeaseModal(associatedLease ?? undefined)}
+                      className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>
+                        {associatedLease?.status === 'terminated_early'
+                          ? 'View Terminated Lease'
+                          : 'View Completed Lease'}
+                      </span>
+                    </button>
                   ) : isAwaitingLandlord ? (
                     <button
                       type="button"
-                      onClick={onOpenLeaseModal}
+                      onClick={() => onOpenLeaseModal(associatedLease ?? undefined)}
                       className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow-xs transition-colors"
                     >
                       <Clock className="w-3.5 h-3.5" />
@@ -338,10 +369,14 @@ export function ApplicationTrackingView({
                   ) : isNeedsTenantSign ? (
                     <button
                       type="button"
-                      onClick={onOpenLeaseModal}
+                      onClick={() => onOpenLeaseModal(associatedLease ?? undefined)}
                       className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs transition-colors"
                     >
-                      <span>Review & Sign Lease Agreement</span>
+                      <span>
+                        {isLandlordSigned
+                          ? 'Review & Sign Lease Agreement'
+                          : 'View Draft Lease (Awaiting Landlord)'}
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   ) : null}
@@ -380,17 +415,24 @@ export function ApplicationTrackingView({
         }
       >
         {pendingCancelApp && (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-            <div className="flex items-start gap-3">
-              <Building className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-              <div>
-                <p className="font-semibold text-slate-900">{pendingCancelApp.property?.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Unit {pendingCancelApp.unit?.unitIdentifier ?? '—'} ·{' '}
-                  {pendingCancelApp.createdAt
-                    ? `Submitted ${new Date(pendingCancelApp.createdAt).toLocaleDateString()}`
-                    : 'Submitted recently'}
-                </p>
+          <div className="space-y-3">
+            {cancelError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                {cancelError}
+              </div>
+            )}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="flex items-start gap-3">
+                <Building className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold text-slate-900">{pendingCancelApp.property?.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Unit {pendingCancelApp.unit?.unitIdentifier ?? '—'} ·{' '}
+                    {pendingCancelApp.createdAt
+                      ? `Submitted ${new Date(pendingCancelApp.createdAt).toLocaleDateString()}`
+                      : 'Submitted recently'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
