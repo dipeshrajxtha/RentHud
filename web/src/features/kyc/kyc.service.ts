@@ -43,6 +43,28 @@ function getAuthHeaders(token?: string | null): HeadersInit {
   return headers;
 }
 
+function normalizeKycSubmission(raw: Record<string, any>): KycSubmissionData {
+  return {
+    id: String(raw.id ?? ''),
+    userId: String(raw.userId ?? raw.user_id ?? ''),
+    userRole: (raw.userRole ?? raw.user_role ?? 'tenant') as 'tenant' | 'landlord',
+    citizenshipFrontUrl: String(raw.citizenshipFrontUrl ?? raw.citizenship_front_url ?? ''),
+    citizenshipBackUrl: String(raw.citizenshipBackUrl ?? raw.citizenship_back_url ?? ''),
+    policeReportUrl: raw.policeReportUrl ?? raw.police_report_url ?? null,
+    ownershipDocumentUrl: raw.ownershipDocumentUrl ?? raw.ownership_document_url ?? null,
+    businessRegistrationUrl: raw.businessRegistrationUrl ?? raw.business_registration_url ?? null,
+    status: (raw.status ?? 'pending') as 'pending' | 'approved' | 'rejected',
+    reviewedBy: raw.reviewedBy ?? raw.reviewed_by ?? null,
+    reviewedAt: raw.reviewedAt ?? raw.reviewed_at ?? null,
+    rejectionReason: raw.rejectionReason ?? raw.rejection_reason ?? null,
+    createdAt: String(raw.createdAt ?? raw.created_at ?? ''),
+    updatedAt: String(raw.updatedAt ?? raw.updated_at ?? raw.createdAt ?? raw.created_at ?? ''),
+    userName: raw.userName ?? raw.user_name ?? undefined,
+    userEmail: raw.userEmail ?? raw.user_email ?? undefined,
+    userAvatar: raw.userAvatar ?? raw.user_avatar ?? null,
+  };
+}
+
 export const kycService = {
   /**
    * Fetch current user's KYC submission (null if not submitted).
@@ -56,7 +78,7 @@ export const kycService = {
       throw new Error('Failed to fetch KYC submission');
     }
     const json = await res.json();
-    return json.data ?? null;
+    return json.data ? normalizeKycSubmission(json.data) : null;
   },
 
   /**
@@ -86,7 +108,7 @@ export const kycService = {
     if (!res.ok) {
       throw new Error(json.error?.message || json.message || 'Failed to submit KYC documents');
     }
-    return json.data;
+    return normalizeKycSubmission(json.data);
   },
 
   /**
@@ -101,7 +123,7 @@ export const kycService = {
       throw new Error('Failed to fetch KYC submissions for admin');
     }
     const json = await res.json();
-    return json.data ?? [];
+    return Array.isArray(json.data) ? json.data.map(normalizeKycSubmission) : [];
   },
 
   /**
@@ -116,7 +138,7 @@ export const kycService = {
     if (!res.ok) {
       throw new Error(json.error?.message || json.message || 'Failed to approve KYC');
     }
-    return json.data;
+    return normalizeKycSubmission(json.data);
   },
 
   /**
@@ -132,6 +154,6 @@ export const kycService = {
     if (!res.ok) {
       throw new Error(json.error?.message || json.message || 'Failed to reject KYC');
     }
-    return json.data;
+    return normalizeKycSubmission(json.data);
   },
 };

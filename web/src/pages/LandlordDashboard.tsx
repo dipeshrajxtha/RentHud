@@ -40,6 +40,7 @@ import type {
 } from '@/types/landlord';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, LogOut, ShieldCheck } from 'lucide-react';
+import { ModernModal } from '@/components/ui';
 import { KycStatusBanner } from '@/components/common/KycStatusBanner';
 import { KycSubmissionModal } from '@/components/common/KycSubmissionModal';
 import { kycService, type KycSubmissionData } from '@/features/kyc/kyc.service';
@@ -90,13 +91,25 @@ export function LandlordDashboard() {
     void loadKyc();
   }, [loadKyc]);
 
-  const handleOpenAddProperty = useCallback(() => {
-    if (!myKyc || myKyc.status !== 'approved') {
-      setKycWarningOpen(true);
+  const handleOpenAddProperty = useCallback(async () => {
+    if (myKyc?.status === 'approved') {
+      setAddPropertyOpen(true);
       return;
     }
-    setAddPropertyOpen(true);
-  }, [myKyc]);
+    if (accessToken) {
+      try {
+        const freshKyc = await kycService.getMyKyc(accessToken);
+        setMyKyc(freshKyc);
+        if (freshKyc?.status === 'approved') {
+          setAddPropertyOpen(true);
+          return;
+        }
+      } catch {
+        // Fallback to existing warning gate if check fails
+      }
+    }
+    setKycWarningOpen(true);
+  }, [accessToken, myKyc]);
 
   // ── Toast ──────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -266,11 +279,14 @@ export function LandlordDashboard() {
   const handleAddPropertySubmit = useCallback(async (dto: CreatePropertyDto, unitDtos: CreateUnitDto[]) => {
     if (!accessToken) return;
     const created = await landlordService.createProperty(dto, accessToken);
-    // Create units sequentially
-    for (const u of unitDtos) {
-      await landlordService.createUnit(created.id, u, accessToken);
+    try {
+      for (const u of unitDtos) {
+        await landlordService.createUnit(created.id, u, accessToken);
+      }
+    } catch (err) {
+      await landlordService.deleteProperty(created.id, accessToken).catch(() => {});
+      throw err;
     }
-    // Refresh full property list to get all unit data
     const updated = await landlordService.getMyProperties(accessToken);
     setProperties(updated);
     setAddPropertyOpen(false);
@@ -485,7 +501,7 @@ export function LandlordDashboard() {
                  activeTab === 'maintenance' ? 'Maintenance Board' :
                  activeTab === 'disputes' ? 'Legal Dispute Mediation' : 'Account & Verification Settings'}
               </span>
-              <span className="hidden sm:inline-flex text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              <span className="hidden sm:inline-flex text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
                 Landlord Portal
               </span>
             </div>
@@ -500,13 +516,13 @@ export function LandlordDashboard() {
                   className="w-8 h-8 rounded-full ring-2 ring-emerald-500/20 object-cover"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-slate-700 text-white font-bold text-xs flex items-center justify-center">
                   {user?.name?.[0] ?? 'L'}
                 </div>
               )}
               <div className="text-xs">
                 <span className="font-semibold text-slate-900 block leading-tight">{user?.name}</span>
-                <span className="text-[10px] text-emerald-600 font-medium">Landlord</span>
+                <span className="text-[11px] text-slate-500 font-medium">Landlord</span>
               </div>
             </div>
 
@@ -609,12 +625,19 @@ export function LandlordDashboard() {
             initial={{ opacity: 0, y: -20, x: '-50%' }}
             animate={{ opacity: 1, y: 0, x: '-50%' }}
             exit={{ opacity: 0, y: -20, x: '-50%' }}
-            className={`fixed top-4 left-1/2 z-[100] px-5 py-3 text-white text-xs font-semibold rounded-xl shadow-xl flex items-center gap-2 ${
-              toast.type === 'error' ? 'bg-rose-700' : 'bg-slate-900'
+            className={`fixed left-1/2 top-4 z-[100] flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg ${
+              toast.type === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-slate-200 bg-white text-slate-900'
             }`}
           >
             {toast.msg}
-            <button onClick={() => setToast(null)} className="opacity-60 hover:opacity-100">
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="rounded-md p-1 opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              aria-label="Dismiss notification"
+            >
               <X className="w-3.5 h-3.5" />
             </button>
           </motion.div>
@@ -632,64 +655,58 @@ export function LandlordDashboard() {
       />
 
       {/* ── KYC Unverified Landlord Guard Modal ── */}
-      <AnimatePresence>
-        {kycWarningOpen && (
-          <div className="fixed inset-0 z-50 overflow-y-auto modal-overlay flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 14 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 14 }}
-              className="relative w-full max-w-md bg-white rounded-3xl border border-emerald-200 shadow-2xl p-6 sm:p-7 space-y-5"
-            >
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-display font-bold text-slate-900">
-                    Landlord Verification Required
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Muluki Civil Code 2074 &middot; Verified Property Ownership Rule
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-2">
-                <p className="text-emerald-950 font-medium leading-relaxed">
-                  Under Nepal tenancy regulations and RentHub trust standards, you must complete landlord KYC verification before uploading and listing residential units.
-                </p>
-                <div className="pt-2 border-t border-emerald-200/80 text-[11px] text-emerald-900 space-y-1">
-                  <div>✓ Upload front & back of citizenship certificate</div>
-                  <div>✓ Upload property ownership deed or land revenue receipt (Lal Purja / Malpot)</div>
-                  <div>✓ Fast review by RentHub trust & safety admin</div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKycWarningOpen(false);
-                    setIsKycModalOpen(true);
-                  }}
-                  className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Verify Landlord Identity</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setKycWarningOpen(false)}
-                  className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
+      <ModernModal
+        isOpen={kycWarningOpen}
+        onClose={() => setKycWarningOpen(false)}
+        maxWidth="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-lg font-bold text-slate-950">
+              Landlord verification required
+            </span>
           </div>
-        )}
-      </AnimatePresence>
+        }
+        subtitle="Muluki Civil Code 2074 · verified property ownership rule"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setKycWarningOpen(false)}
+              className="btn-secondary justify-center"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setKycWarningOpen(false);
+                setIsKycModalOpen(true);
+              }}
+              className="btn-primary justify-center"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Verify landlord identity
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <p className="font-medium leading-relaxed text-slate-800">
+              Under Nepal tenancy regulations and RentHub trust standards, you must complete
+              landlord KYC verification before uploading and listing residential units.
+            </p>
+            <ul className="space-y-1.5 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+              <li>Upload front and back of your citizenship certificate</li>
+              <li>Upload property ownership deed or land revenue receipt (Lal Purja / Malpot)</li>
+              <li>Reviewed by the RentHub trust and safety team</li>
+            </ul>
+          </div>
+        </div>
+      </ModernModal>
     </div>
   );
 }

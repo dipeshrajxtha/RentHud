@@ -10,9 +10,7 @@
  */
 
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
-  X,
   Wrench,
   Clock,
   Droplets,
@@ -27,7 +25,7 @@ import {
 import type { LeaseAgreement, MaintenanceRequest } from '@/types/tenant';
 import { useAuth } from '@/features/auth/AuthContext';
 import { tenantService } from '@/features/tenant/tenant.service';
-import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill } from '@/components/ui';
+import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill, ModernModal } from '@/components/ui';
 
 interface NewMaintenanceModalProps {
   lease: LeaseAgreement | null;
@@ -70,8 +68,8 @@ const URGENCIES: {
     variant: 'warning',
   },
   {
-    id: 'Medium',
-    label: 'Medium Priority',
+    id: 'Normal',
+    label: 'Normal Priority',
     sla: 'Within 48 Hours',
     desc: 'Dripping tap, loose door latch, geyser temperature issue',
     variant: 'info',
@@ -100,12 +98,13 @@ export function NewMaintenanceModal({
 }: NewMaintenanceModalProps) {
   const { accessToken } = useAuth();
   const [category, setCategory] = useState<MaintenanceRequest['category']>('Plumbing');
-  const [urgency, setUrgency] = useState<MaintenanceRequest['urgency']>('Medium');
+  const [urgency, setUrgency] = useState<MaintenanceRequest['urgency']>('Normal');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [preferredTime, setPreferredTime] = useState('Morning (9:00 AM – 12:00 PM)');
   const [attachedPhotos, setAttachedPhotos] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!lease) return null;
@@ -136,6 +135,7 @@ export function NewMaintenanceModal({
     e.preventDefault();
     if (!title.trim() || !description.trim() || isSubmitting) return;
     setIsSubmitting(true);
+    setSubmitError(null);
 
     try {
       // Include photos in the description if attached
@@ -162,62 +162,59 @@ export function NewMaintenanceModal({
 
       onCreated(ticket);
       onClose();
+    } catch (err: any) {
+      setSubmitError(err?.message || 'Unable to submit maintenance request. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-5">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
-        />
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-xl bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden z-10 flex flex-col max-h-[92vh]"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-blue-50/70 to-slate-50 border-b border-slate-100 shrink-0">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-                <Wrench className="w-5 h-5" />
+    <ModernModal
+      isOpen
+      onClose={onClose}
+      maxWidth="xl"
+      title={
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+            <Wrench className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="block font-display text-lg font-bold text-slate-950">
+            New maintenance request
+          </span>
+        </div>
+      }
+      subtitle={`${lease.unitIdentifier} · ${lease.propertyTitle}`}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn-secondary justify-center">
+            Cancel
+          </button>
+          <ShimmerButton
+            type="submit"
+            form="new-maintenance-form"
+            variant="primary"
+            size="md"
+            isLoading={isSubmitting}
+            loadingText="Submitting…"
+          >
+            Submit request
+          </ShimmerButton>
+        </>
+      }
+    >
+      <form id="new-maintenance-form" onSubmit={handleSubmit} className="space-y-5 text-xs text-slate-700">
+            {submitError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                {submitError}
               </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                  New Maintenance Request
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {lease.unitIdentifier} · {lease.propertyTitle}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Form Scrollable Body */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto text-xs text-slate-700 flex-1">
+            )}
             {/* Category Selector with Icons */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-800">
-                Issue Category <span className="text-rose-500">*</span>
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <fieldset className="space-y-1.5">
+              <legend className="block text-xs font-semibold text-slate-800">
+                Issue category <span className="text-rose-700">*</span>
+              </legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {CATEGORY_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isSelected = category === item.id;
@@ -226,65 +223,77 @@ export function NewMaintenanceModal({
                       key={item.id}
                       type="button"
                       onClick={() => setCategory(item.id)}
-                      className={`p-3 rounded-2xl text-left transition-all border flex items-center gap-2.5 cursor-pointer ${
+                      aria-pressed={isSelected}
+                      className={`flex min-h-11 items-center gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
                         isSelected
-                          ? 'bg-blue-50 border-blue-600 text-blue-700 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                          ? 'border-blue-400 bg-blue-50 text-blue-800'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <div
-                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                          isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+                          isSelected ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-600'
                         }`}
+                        aria-hidden="true"
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold truncate">{item.label}</span>
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate text-xs font-semibold">{item.label}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
             {/* Urgency SLA Selector */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-800">
-                Urgency & Response SLA <span className="text-rose-500">*</span>
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <fieldset className="space-y-1.5">
+              <legend className="block text-xs font-semibold text-slate-800">
+                Urgency and response time <span className="text-rose-700">*</span>
+              </legend>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {URGENCIES.map((u) => {
                   const isChosen = urgency === u.id;
                   return (
-                    <div
+                    <label
                       key={u.id}
-                      onClick={() => setUrgency(u.id)}
-                      className={`p-3.5 rounded-2xl cursor-pointer transition-all border flex flex-col justify-between ${
+                      className={`flex cursor-pointer flex-col justify-between rounded-lg border p-3.5 transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
                         isChosen
-                          ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20 shadow-xs'
+                          ? 'border-blue-400 bg-blue-50/60'
                           : 'border-slate-200 bg-white hover:border-slate-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className="flex items-center gap-1.5">
+                      <input
+                        type="radio"
+                        name="maintenance-urgency"
+                        value={u.id}
+                        checked={isChosen}
+                        onChange={() => setUrgency(u.id)}
+                        className="sr-only"
+                      />
+                      <span className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="flex flex-wrap items-center gap-1.5">
                           <StatusPill variant={u.variant} size="sm">
                             {u.label}
                           </StatusPill>
-                          <span className="text-[10px] font-bold text-slate-500">· {u.sla}</span>
-                        </div>
-                        <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                            isChosen ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'
+                          <span className="text-[11px] font-semibold text-slate-500">{u.sla}</span>
+                        </span>
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            isChosen
+                              ? 'border-blue-700 bg-blue-700 text-white'
+                              : 'border-slate-300 bg-white'
                           }`}
+                          aria-hidden="true"
                         >
-                          {isChosen && <Check className="w-2.5 h-2.5" />}
-                        </div>
-                      </div>
-                      <span className="text-[11px] text-slate-500 leading-tight">{u.desc}</span>
-                    </div>
+                          {isChosen && <Check className="h-2.5 w-2.5" />}
+                        </span>
+                      </span>
+                      <span className="text-[11px] leading-tight text-slate-500">{u.desc}</span>
+                    </label>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
             {/* Summary Title */}
             <FormInput
@@ -307,10 +316,10 @@ export function NewMaintenanceModal({
 
             {/* Photo Attachment Upload */}
             <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                Attach Photos / Video Stills (Optional)
-              </label>
-              <div className="flex items-center gap-2 flex-wrap">
+              <span className="block text-xs font-semibold text-slate-800">
+                Attach photos or video stills (optional)
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -322,65 +331,52 @@ export function NewMaintenanceModal({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer transition-colors"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                 >
-                  <Upload className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Upload Photos from Device</span>
+                  <Upload className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                  <span>Upload photos from device</span>
                 </button>
-                <span className="text-[11px] text-slate-400">
-                  Attach close-up images of damage or leak
+                <span className="text-[11px] text-slate-500">
+                  Attach close-up images of damage or leaks
                 </span>
               </div>
 
               {attachedPhotos.length > 0 && (
-                <div className="flex items-center gap-2.5 overflow-x-auto py-2">
+                <ul className="flex items-center gap-2.5 overflow-x-auto py-2">
                   {attachedPhotos.map((dataUrl, idx) => (
-                    <div key={idx} className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 shadow-2xs group">
-                      <img src={dataUrl} alt="attachment" className="w-full h-full object-cover" />
+                    <li
+                      key={idx}
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200"
+                    >
+                      <img
+                        src={dataUrl}
+                        alt={`Maintenance attachment ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
                       <button
                         type="button"
                         onClick={() => removePhoto(idx)}
-                        className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        aria-label={`Remove photo ${idx + 1}`}
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white/95 text-rose-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                       >
-                        <Trash2 className="w-4 h-4 text-rose-300" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
 
             {/* Access Time Window */}
             <FormSelect
               label="Preferred Inspection / Access Window"
-              leftIcon={<Clock className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Clock className="w-4 h-4 text-slate-500" />}
               options={TIME_OPTIONS}
               value={preferredTime}
               onChange={(e) => setPreferredTime(e.target.value)}
             />
 
-            {/* Footer Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 shrink-0">
-              <ShimmerButton
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={onClose}
-              >
-                Cancel
-              </ShimmerButton>
-              <ShimmerButton
-                type="submit"
-                variant="primary"
-                size="md"
-                isLoading={isSubmitting}
-              >
-                Submit Maintenance Request
-              </ShimmerButton>
-            </div>
           </form>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+    </ModernModal>
   );
 }

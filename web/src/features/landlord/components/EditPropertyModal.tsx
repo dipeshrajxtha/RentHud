@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
-import { X, Check, Camera, Building2, MapPin } from 'lucide-react';
+import { Check, Camera, Building2, MapPin } from 'lucide-react';
 import type { LandlordProperty, UpdatePropertyDto } from '@/types/landlord';
-import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill } from '@/components/ui';
+import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill, ModernModal } from '@/components/ui';
 
 interface EditPropertyModalProps {
   property: LandlordProperty;
@@ -48,38 +47,43 @@ export function EditPropertyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
-      >
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-sm">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 tracking-tight">Edit Property</h2>
-                <StatusPill variant="info" size="sm">Editing</StatusPill>
-              </div>
-              <p className="text-xs text-slate-500">Update building specifications and address</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <ModernModal
+      isOpen
+      onClose={onClose}
+      maxWidth="lg"
+      title={
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+            <Building2 className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="font-display text-lg font-bold text-slate-950">Edit property</span>
+          <StatusPill variant="info" size="sm">
+            Editing
+          </StatusPill>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+      }
+      subtitle="Update building specifications and address."
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn-secondary justify-center">
+            Cancel
+          </button>
+          <ShimmerButton
+            type="submit"
+            form="edit-property-form"
+            variant="primary"
+            size="md"
+            isLoading={isSubmitting}
+            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+          >
+            Save changes
+          </ShimmerButton>
+        </>
+      }
+    >
+        <form id="edit-property-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-800">
               {errorMsg}
             </div>
           )}
@@ -89,7 +93,7 @@ export function EditPropertyModal({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            leftIcon={<Building2 className="w-4 h-4 text-slate-400" />}
+            leftIcon={<Building2 className="w-4 h-4 text-slate-500" />}
           />
 
           <div className="grid grid-cols-2 gap-3">
@@ -119,7 +123,7 @@ export function EditPropertyModal({
             required
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+            leftIcon={<MapPin className="w-4 h-4 text-slate-500" />}
           />
 
           <FormInput
@@ -141,7 +145,7 @@ export function EditPropertyModal({
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
               <div>
                 <span className="font-semibold text-slate-700 block text-xs">Property Photos</span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-500">
                   {property.photos?.length || 0} photo(s) currently attached
                 </span>
               </div>
@@ -158,27 +162,7 @@ export function EditPropertyModal({
               </ShimmerButton>
             </div>
           )}
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-xl font-semibold transition-colors"
-            >
-              Cancel
-            </button>
-            <ShimmerButton
-              type="submit"
-              variant="primary"
-              size="md"
-              isLoading={isSubmitting}
-              leftIcon={<Check className="w-4 h-4" />}
-            >
-              Save Changes
-            </ShimmerButton>
-          </div>
         </form>
-      </motion.div>
-    </div>
+    </ModernModal>
   );
 }

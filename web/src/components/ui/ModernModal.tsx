@@ -1,5 +1,5 @@
-import React, { useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -14,9 +14,14 @@ export interface ModernModalProps {
   closeOnOutsideClick?: boolean;
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
- * ModernModal - Manus.im & ReactBits inspired distraction-free modal dialog.
- * Handles ESC dismissal, scroll locking, and smooth spring animations.
+ * ModernModal — the shared accessible dialog for RentHub.
+ *
+ * Light surfaces, focus trap, focus return, Escape dismissal, scroll lock,
+ * and a bottom-sheet presentation on small screens.
  */
 export function ModernModal({
   isOpen,
@@ -28,23 +33,66 @@ export function ModernModal({
   maxWidth = 'md',
   closeOnOutsideClick = true,
 }: ModernModalProps) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    },
-    [onClose]
-  );
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = '';
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const handleKeyDown = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onCloseRef.current();
+      return;
     }
+
+    if (event.key !== 'Tab') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => el.offsetParent !== null || el === document.activeElement
+    );
+    if (focusable.length === 0) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    const focusTimer = window.setTimeout(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const firstFocusable = panel.querySelector<HTMLElement>(FOCUSABLE);
+      (firstFocusable ?? panel).focus();
+    }, 40);
+
     return () => {
-      document.body.style.overflow = '';
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus?.();
     };
   }, [isOpen, handleKeyDown]);
 
@@ -60,64 +108,62 @@ export function ModernModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          {/* Backdrop Blur */}
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={closeOnOutsideClick ? onClose : undefined}
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
+            aria-hidden="true"
           />
 
-          {/* Modal Container */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            tabIndex={-1}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.98, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 18 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 360 }}
             className={cn(
-              'relative z-10 w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl my-auto',
+              'relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden border border-slate-200 bg-white shadow-2xl outline-none',
+              'rounded-t-2xl sm:rounded-2xl',
               maxWidthClasses[maxWidth]
             )}
           >
-            {/* Header */}
             {(title || subtitle) && (
-              <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4.5 bg-slate-50/50">
-                <div className="space-y-0.5 pr-6">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+                <div className="min-w-0 space-y-0.5 pr-2">
                   {typeof title === 'string' ? (
-                    <h3 className="font-display text-lg font-bold text-slate-900 tracking-tight">
+                    <h2 id={titleId} className="font-display text-lg font-bold tracking-tight text-slate-900">
                       {title}
-                    </h3>
+                    </h2>
                   ) : (
-                    title
+                    <div id={titleId}>{title}</div>
                   )}
-                  {subtitle && (
-                    <p className="text-xs text-slate-500 font-sans leading-relaxed">
-                      {subtitle}
-                    </p>
-                  )}
+                  {subtitle && <p className="text-xs leading-relaxed text-slate-500">{subtitle}</p>}
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   aria-label="Close dialog"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
-            {/* Body */}
-            <div className="max-h-[75vh] overflow-y-auto px-6 py-5 text-sm text-slate-700">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 text-sm text-slate-700 sm:px-6">
               {children}
             </div>
 
-            {/* Footer */}
             {footer && (
-              <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 flex items-center justify-end gap-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6">
                 {footer}
               </div>
             )}

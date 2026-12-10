@@ -1,14 +1,13 @@
 /**
- * PropertyFiltersDrawer Component — Clean Light Mode
+ * PropertyFiltersDrawer — accessible, draft-first filtering.
  *
- * Advanced filter drawer for Kathmandu Valley property discovery:
- * - Min/Max monthly rent numeric sliders / inputs
- * - Bedroom & bathroom selectors with clean active states
- * - Priority amenities toggles with icon cards
- * - Title-deed verified listings toggle
+ * The drawer edits a local draft. Nothing is applied until the user chooses
+ * "Show results", so a half-finished filter set never changes the listing grid
+ * behind the sheet.
  */
 
-import { motion, AnimatePresence } from 'motion/react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X, RotateCcw, Check, Droplet, Car, Wifi, Zap, Heart, Sun, ShieldCheck } from 'lucide-react';
 import type { SearchFilters } from '@/types/tenant';
 import { FormInput, ShimmerButton } from '@/components/ui';
@@ -22,13 +21,25 @@ interface PropertyFiltersDrawerProps {
 }
 
 const AMENITIES_LIST = [
-  { id: 'water', label: '24/7 Treated Water', icon: Droplet },
-  { id: 'parking', label: 'Dedicated Parking', icon: Car },
-  { id: 'wifi', label: 'High-Speed Wi-Fi', icon: Wifi },
-  { id: 'backup', label: 'Power Backup (Solar/Generator)', icon: Zap },
-  { id: 'pet', label: 'Pet-Friendly', icon: Heart },
-  { id: 'balcony', label: 'Balcony / Terrace', icon: Sun },
+  { id: 'water', label: '24/7 treated water', icon: Droplet },
+  { id: 'parking', label: 'Dedicated parking', icon: Car },
+  { id: 'wifi', label: 'High-speed Wi-Fi', icon: Wifi },
+  { id: 'backup', label: 'Power backup (solar or generator)', icon: Zap },
+  { id: 'pet', label: 'Pet-friendly', icon: Heart },
+  { id: 'balcony', label: 'Balcony or terrace', icon: Sun },
 ];
+
+const EMPTY_FILTERS: Partial<SearchFilters> = {
+  minRent: 0,
+  maxRent: 0,
+  bedrooms: 'all',
+  bathrooms: 'all',
+  amenities: [],
+  verifiedOnly: false,
+};
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function PropertyFiltersDrawer({
   isOpen,
@@ -37,219 +48,311 @@ export function PropertyFiltersDrawer({
   onChange,
   onReset,
 }: PropertyFiltersDrawerProps) {
-  if (!isOpen) return null;
+  const [draft, setDraft] = useState<SearchFilters>(filters);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (isOpen) setDraft(filters);
+  }, [isOpen, filters]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const timer = window.setTimeout(() => {
+      panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }, 40);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (element) => element.offsetParent !== null
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [isOpen, onClose]);
+
+  const setDraftField = useCallback((updated: Partial<SearchFilters>) => {
+    setDraft((current) => ({ ...current, ...updated }));
+  }, []);
 
   const toggleAmenity = (slug: string) => {
-    const current = filters.amenities;
-    const next = current.includes(slug)
-      ? current.filter((s) => s !== slug)
-      : [...current, slug];
-    onChange({ amenities: next });
+    setDraft((current) => ({
+      ...current,
+      amenities: current.amenities.includes(slug)
+        ? current.amenities.filter((item) => item !== slug)
+        : [...current.amenities, slug],
+    }));
+  };
+
+  const handleApply = () => {
+    onChange({
+      minRent: draft.minRent,
+      maxRent: draft.maxRent,
+      bedrooms: draft.bedrooms,
+      bathrooms: draft.bathrooms,
+      amenities: draft.amenities,
+      verifiedOnly: draft.verifiedOnly,
+    });
+    onClose();
+  };
+
+  const handleReset = () => {
+    onReset();
+    setDraft((current) => ({ ...current, ...EMPTY_FILTERS }));
   };
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-        />
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm"
+            aria-hidden="true"
+          />
 
-        {/* Drawer Panel */}
-        <motion.div
-          initial={{ x: '100%' }}
-          animate={{ x: 0 }}
-          exit={{ x: '100%' }}
-          transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-          className="relative w-full max-w-md h-full bg-white flex flex-col z-10 border-l border-slate-200 shadow-2xl"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 bg-slate-50/60">
-            <div>
-              <h2 className="text-base font-display font-bold text-slate-900">
-                Search & Filter
-              </h2>
-              <p className="text-xs text-slate-500">Fine-tune your Kathmandu rental search</p>
-            </div>
-            <ShimmerButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              className="px-2"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </ShimmerButton>
-          </div>
-
-          {/* Scrollable Form Body */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs text-slate-700">
-            {/* Rent Range */}
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-2 font-display text-slate-700">
-                Monthly Rent (NPR)
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <FormInput
-                  label="Min Rent"
-                  type="number"
-                  step="5000"
-                  value={filters.minRent || ''}
-                  onChange={(e) => onChange({ minRent: Number(e.target.value) || 0 })}
-                  placeholder="e.g. 15000"
-                />
-                <FormInput
-                  label="Max Rent"
-                  type="number"
-                  step="5000"
-                  value={filters.maxRent || ''}
-                  onChange={(e) => onChange({ maxRent: Number(e.target.value) || 0 })}
-                  placeholder="e.g. 60000"
-                />
+          <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            initial={reduceMotion ? false : { x: '100%' }}
+            animate={{ x: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { x: '100%' }}
+            transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div>
+                <h2 id={titleId} className="font-display text-base font-bold text-slate-950">
+                  Filter rentals
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Narrow the list, then apply when you are ready.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                aria-label="Close filters"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            {/* Bedrooms */}
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-2 font-display text-slate-700">
-                Bedrooms
-              </label>
-              <div className="grid grid-cols-5 gap-2">
-                {(['all', 1, 2, 3, 4] as const).map((b) => {
-                  const isSelected = filters.bedrooms === b;
-                  return (
-                    <button
-                      key={String(b)}
-                      type="button"
-                      onClick={() => onChange({ bedrooms: b })}
-                      className={`py-2 text-xs font-bold rounded-xl transition-all font-display border ${
-                        isSelected
-                          ? 'bg-brand-50 text-brand-700 border-brand-500 shadow-xs'
-                          : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      {b === 'all' ? 'Any' : `${b} BHK`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 text-xs text-slate-700 sm:p-6">
+              <fieldset>
+                <legend className="mb-2 block font-display text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Monthly rent (NPR)
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormInput
+                    label="Minimum"
+                    type="number"
+                    inputMode="numeric"
+                    step="5000"
+                    min="0"
+                    value={draft.minRent || ''}
+                    onChange={(event) => setDraftField({ minRent: Number(event.target.value) || 0 })}
+                    placeholder="15,000"
+                  />
+                  <FormInput
+                    label="Maximum"
+                    type="number"
+                    inputMode="numeric"
+                    step="5000"
+                    min="0"
+                    value={draft.maxRent || ''}
+                    onChange={(event) => setDraftField({ maxRent: Number(event.target.value) || 0 })}
+                    placeholder="60,000"
+                  />
+                </div>
+              </fieldset>
 
-            {/* Bathrooms */}
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-2 font-display text-slate-700">
-                Bathrooms
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {(['all', 1, 2, 3] as const).map((b) => {
-                  const isSelected = filters.bathrooms === b;
-                  return (
-                    <button
-                      key={String(b)}
-                      type="button"
-                      onClick={() => onChange({ bathrooms: b })}
-                      className={`py-2 text-xs font-bold rounded-xl transition-all font-display border ${
-                        isSelected
-                          ? 'bg-brand-50 text-brand-700 border-brand-500 shadow-xs'
-                          : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      {b === 'all' ? 'Any' : `${b}+ Bath`}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Priority Amenities */}
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-2 font-display text-slate-700">
-                Must-Have Amenities
-              </label>
-              <div className="space-y-2">
-                {AMENITIES_LIST.map((am) => {
-                  const Icon = am.icon;
-                  const isChecked = filters.amenities.includes(am.id);
-
-                  return (
-                    <div
-                      key={am.id}
-                      onClick={() => toggleAmenity(am.id)}
-                      className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all border ${
-                        isChecked
-                          ? 'bg-brand-50/70 border-brand-400 text-brand-900 shadow-xs'
-                          : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Icon className={`w-4 h-4 ${isChecked ? 'text-brand-600' : 'text-slate-500'}`} />
-                        <span className="text-xs font-medium font-display">{am.label}</span>
-                      </div>
-                      <div
-                        className={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
-                          isChecked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'
+              <fieldset>
+                <legend className="mb-2 block font-display text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Bedrooms
+                </legend>
+                <div className="grid grid-cols-5 gap-2">
+                  {(['all', 1, 2, 3, 4] as const).map((bedrooms) => {
+                    const isSelected = draft.bedrooms === bedrooms;
+                    return (
+                      <label
+                        key={String(bedrooms)}
+                        className={`flex cursor-pointer items-center justify-center rounded-lg border px-1 py-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-1 ${
+                          isSelected
+                            ? 'border-blue-300 bg-blue-50 text-blue-800'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Verified Listings Only Toggle */}
-            <div className="pt-2">
-              <label className="flex items-center justify-between cursor-pointer p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-emerald-600 bg-emerald-50 border border-emerald-200">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block font-display">Verified Listings Only</span>
-                    <span className="text-[11px] text-slate-500">
-                      Filter for title-deed verified landlords
-                    </span>
-                  </div>
+                        <input
+                          type="radio"
+                          name="filter-bedrooms"
+                          value={bedrooms}
+                          checked={isSelected}
+                          onChange={() => setDraftField({ bedrooms })}
+                          className="sr-only"
+                        />
+                        {bedrooms === 'all' ? 'Any' : `${bedrooms} BHK`}
+                      </label>
+                    );
+                  })}
                 </div>
+              </fieldset>
+
+              <fieldset>
+                <legend className="mb-2 block font-display text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Bathrooms
+                </legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {(['all', 1, 2, 3] as const).map((bathrooms) => {
+                    const isSelected = draft.bathrooms === bathrooms;
+                    return (
+                      <label
+                        key={String(bathrooms)}
+                        className={`flex cursor-pointer items-center justify-center rounded-lg border px-1 py-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-1 ${
+                          isSelected
+                            ? 'border-blue-300 bg-blue-50 text-blue-800'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="filter-bathrooms"
+                          value={bathrooms}
+                          checked={isSelected}
+                          onChange={() => setDraftField({ bathrooms })}
+                          className="sr-only"
+                        />
+                        {bathrooms === 'all' ? 'Any' : `${bathrooms}+`}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend className="mb-2 block font-display text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Must-have amenities
+                </legend>
+                <div className="space-y-2">
+                  {AMENITIES_LIST.map((amenity) => {
+                    const Icon = amenity.icon;
+                    const isChecked = draft.amenities.includes(amenity.id);
+
+                    return (
+                      <label
+                        key={amenity.id}
+                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-1 ${
+                          isChecked
+                            ? 'border-blue-300 bg-blue-50/70 text-blue-900'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleAmenity(amenity.id)}
+                          className="sr-only"
+                        />
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${isChecked ? 'text-blue-700' : 'text-slate-500'}`}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-xs font-medium">{amenity.label}</span>
+                        </span>
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                            isChecked
+                              ? 'border-blue-600 bg-blue-600 text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isChecked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <label className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-1">
+                <span className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-xs font-semibold text-slate-900">
+                      Verified listings only
+                    </span>
+                    <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                      Show homes with title-deed verification on file.
+                    </span>
+                  </span>
+                </span>
                 <input
                   type="checkbox"
-                  checked={filters.verifiedOnly}
-                  onChange={(e) => onChange({ verifiedOnly: e.target.checked })}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+                  checked={draft.verifiedOnly}
+                  onChange={(event) => setDraftField({ verifiedOnly: event.target.checked })}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
               </label>
             </div>
-          </div>
 
-          {/* Footer */}
-          <div className="p-4 flex items-center justify-between gap-3 bg-slate-50 border-t border-slate-200/80">
-            <ShimmerButton
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={onReset}
-              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-            >
-              Reset All
-            </ShimmerButton>
+            <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 p-4">
+              <ShimmerButton
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={handleReset}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              >
+                Reset all
+              </ShimmerButton>
 
-            <ShimmerButton
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={onClose}
-            >
-              Show Results
-            </ShimmerButton>
-          </div>
-        </motion.div>
-      </div>
+              <ShimmerButton type="button" variant="primary" size="md" onClick={handleApply}>
+                Show results
+              </ShimmerButton>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>
   );
 }

@@ -1,3 +1,5 @@
+
+
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import config from './env.js';
@@ -116,6 +118,6 @@ export async function closeDatabase(): Promise<void> {
   if (!pool.ending) {
     try {
       await pool.end();
-    } catch {}
+    } catch { }
   }
 }

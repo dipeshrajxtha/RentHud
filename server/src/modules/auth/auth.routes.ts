@@ -21,8 +21,8 @@ export function createAuthRouter(): Router {
   // Admin credentials login — always available (validates against hardcoded credentials)
   router.post('/admin-login', validate(adminLoginSchema), authController.adminLogin);
 
-  // Hard server-side disable in production — route is never registered
-  if (!config.server.isProduction) {
+  // Hard server-side disable in production unless explicitly enabled for local desktop mode
+  if (!config.server.isProduction || config.server.allowLocalDevLogin) {
     router.post('/dev-login', validate(devLoginSchema), authController.devLogin);
   }
 

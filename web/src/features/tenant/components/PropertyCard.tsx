@@ -1,19 +1,24 @@
 /**
- * PropertyCard Component — Modern Airbnb & Zillow Inspired Light Design
+ * PropertyCard — the primary discovery unit.
  *
- * Clean, bright, highly legible rental card featuring:
- * - Crisp white card with subtle slate borders and soft hover elevation
- * - High-definition property image with smooth zoom transition
- * - Verified Title Deed badge in soft emerald
- * - Heart favorite toggle button with spring animation
- * - Clear pricing in NPR with monthly interval
- * - Bedroom, bathroom, and area specs in refined pills
- * - Direct "View Units" and "Apply" action buttons
+ * One price line, one title, one clear primary action, one save control.
+ * The entire card is not a click target; the image and title are real buttons,
+ * so keyboard users never land on a non-semantic div.
  */
 
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Heart, MapPin, Bed, Bath, ShieldCheck, Star, ArrowUpRight, Sparkles, Camera } from 'lucide-react';
+import {
+  Heart,
+  MapPin,
+  Bed,
+  Bath,
+  ShieldCheck,
+  Star,
+  ArrowRight,
+  Camera,
+  Target,
+} from 'lucide-react';
 import type { PropertyListing } from '@/types/tenant';
 import type { SurveyMatchResult } from '../utils/surveyMatcher';
 
@@ -26,6 +31,8 @@ interface PropertyCardProps {
   surveyMatch?: SurveyMatchResult;
 }
 
+const NPR = new Intl.NumberFormat('en-NP', { maximumFractionDigits: 0 });
+
 export function PropertyCard({
   property,
   isSaved,
@@ -35,206 +42,191 @@ export function PropertyCard({
   surveyMatch,
 }: PropertyCardProps) {
   const [imageError, setImageError] = useState(false);
-  const fallbackImage =
-    'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80';
+  const fallbackImage = '/placeholder.png';
 
-  const minBedrooms = Math.min(...property.units.map((u) => u.bedrooms));
-  const maxBedrooms = Math.max(...property.units.map((u) => u.bedrooms));
+  const unitBedrooms = property.units.map((unit) => unit.bedrooms).filter(Number.isFinite);
+  const minBedrooms = unitBedrooms.length > 0 ? Math.min(...unitBedrooms) : null;
+  const maxBedrooms = unitBedrooms.length > 0 ? Math.max(...unitBedrooms) : null;
   const bedroomsLabel =
-    minBedrooms === maxBedrooms ? `${minBedrooms} BHK` : `${minBedrooms}–${maxBedrooms} BHK`;
+    minBedrooms === null || maxBedrooms === null
+      ? 'Layout on request'
+      : minBedrooms === maxBedrooms
+      ? `${minBedrooms} BHK`
+      : `${minBedrooms}–${maxBedrooms} BHK`;
+
   const photosCount = property.photos?.length || (property.coverPhotoUrl ? 1 : 0);
+  const isVerified = property.verificationBadges.length > 0;
+  const hasStrongMatch = Boolean(surveyMatch && surveyMatch.matchScore >= 70);
 
   return (
-    <div
-      onClick={() => onSelect(property)}
-      className="group relative bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden h-full select-none cursor-pointer"
-    >
-      {/* Photo Header */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden shrink-0 bg-slate-100">
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md">
+      {/* Photo */}
+      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-slate-100">
         <img
           src={imageError ? fallbackImage : property.coverPhotoUrl || fallbackImage}
-          alt={property.title}
+          alt=""
           onError={() => setImageError(true)}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           loading="lazy"
+          decoding="async"
+          width={800}
+          height={500}
         />
 
-        {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
-          {/* Survey Match or Verification Badge */}
-          {surveyMatch && surveyMatch.matchScore >= 70 ? (
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm backdrop-blur-xs ${
-                surveyMatch.matchScore >= 90
-                  ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                  : 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-              }`}
-            >
-              <Sparkles
-                className={`w-3.5 h-3.5 ${
-                  surveyMatch.matchScore >= 90 ? 'text-amber-600 animate-pulse' : 'text-indigo-600'
-                }`}
-              />
-              <span>{surveyMatch.matchScore}% Match</span>
-            </span>
-          ) : property.verificationBadges.length > 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/90 shadow-xs backdrop-blur-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Verified Title</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200/80 shadow-xs backdrop-blur-xs">
-              <Sparkles className="w-3 h-3 text-blue-500" />
-              <span>Standard</span>
-            </span>
-          )}
+        {/* Full-image open target, placed below the save control */}
+        <button
+          type="button"
+          onClick={() => onSelect(property)}
+          className="absolute inset-0 z-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+          aria-label={`View ${property.title}`}
+        />
 
-          {/* Heart Save Button */}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isVerified && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white/95 px-2 py-1 text-[11px] font-semibold text-emerald-800 shadow-xs backdrop-blur-sm">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                Verified title
+              </span>
+            )}
+            {hasStrongMatch && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white/95 px-2 py-1 text-[11px] font-semibold text-blue-800 shadow-xs backdrop-blur-sm">
+                <Target className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                {surveyMatch?.matchScore}% match
+              </span>
+            )}
+          </div>
+
           <motion.button
             type="button"
-            whileTap={{ scale: 0.85 }}
-            onClick={(e) => {
-              e.stopPropagation();
+            whileTap={{ scale: 0.9 }}
+            onClick={(event) => {
+              event.stopPropagation();
               onToggleSave(property.id);
             }}
-            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center bg-white/90 hover:bg-white text-slate-400 hover:text-rose-500 border border-slate-200/80 shadow-xs transition-colors"
-            aria-label={isSaved ? 'Remove from saved' : 'Save property'}
+            className="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-500 shadow-xs backdrop-blur-sm transition-colors hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            aria-label={isSaved ? `Remove ${property.title} from saved homes` : `Save ${property.title}`}
+            aria-pressed={isSaved}
           >
             <Heart
-              className={`w-4 h-4 transition-colors ${
-                isSaved ? 'fill-rose-500 text-rose-500' : 'text-slate-400 hover:text-slate-600'
-              }`}
+              className={`h-4 w-4 ${isSaved ? 'fill-rose-600 text-rose-600' : ''}`}
+              aria-hidden="true"
             />
           </motion.button>
         </div>
 
-        {/* Bottom image overlay pills */}
-        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold z-10 pointer-events-none">
+        <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-10 flex items-center justify-between gap-2 text-[11px] font-medium">
+          <span className="rounded-md border border-slate-200 bg-white/95 px-2 py-1 text-slate-700 shadow-xs backdrop-blur-sm">
+            {property.availableUnitsCount} {property.availableUnitsCount === 1 ? 'home' : 'homes'} available
+          </span>
           <div className="flex items-center gap-1.5">
-            <span className="px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-xs text-slate-800 border border-slate-200/80 shadow-xs">
-              {property.availableUnitsCount} {property.availableUnitsCount === 1 ? 'unit' : 'units'} left
-            </span>
             {photosCount > 1 && (
-              <span className="px-2 py-1 rounded-lg bg-black/60 backdrop-blur-xs text-white border border-white/20 flex items-center gap-1">
-                <Camera className="w-3 h-3" />
-                <span>{photosCount}</span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-2 py-1 text-slate-700 shadow-xs backdrop-blur-sm">
+                <Camera className="h-3 w-3" aria-hidden="true" />
+                {photosCount}
               </span>
             )}
+            <span className="rounded-md border border-slate-200 bg-white/95 px-2 py-1 text-slate-700 shadow-xs backdrop-blur-sm">
+              {property.city}
+            </span>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-900/75 backdrop-blur-xs text-white">
-            {property.city}
-          </span>
         </div>
       </div>
 
-      {/* Content Body */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+      {/* Body */}
+      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
         <div>
-          {/* Rent & Rating Row */}
-          <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[1.75rem]">
-            <div className="truncate">
-              <span className="text-xl font-extrabold text-slate-900 tracking-tight">
-                NPR {property.minMonthlyRent.toLocaleString()}
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="min-w-0 truncate">
+              <span className="font-mono text-base font-bold tabular-nums tracking-tight text-[#0B1B2B] sm:text-lg">
+                NPR {NPR.format(property.minMonthlyRent)}
               </span>
               {property.minMonthlyRent !== property.maxMonthlyRent && (
-                <span className="text-xs text-slate-500">
-                  {' '}– {property.maxMonthlyRent.toLocaleString()}
-                </span>
+                <span className="font-mono text-xs text-slate-500"> – {NPR.format(property.maxMonthlyRent)}</span>
               )}
               <span className="text-xs font-normal text-slate-500"> / mo</span>
             </div>
 
-            {property.reviewsSummary && property.reviewsSummary.totalReviews > 0 && property.reviewsSummary.averageRating ? (
-              <div className="flex items-center gap-1 text-xs font-bold shrink-0 px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/80">
-                <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                <span>{property.reviewsSummary.averageRating.toFixed(1)}</span>
-                <span className="font-normal text-[11px] text-amber-700">
+            {property.reviewsSummary &&
+            property.reviewsSummary.totalReviews > 0 &&
+            property.reviewsSummary.averageRating ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800">
+                <Star className="h-3 w-3 fill-amber-500 text-amber-500" aria-hidden="true" />
+                {property.reviewsSummary.averageRating.toFixed(1)}
+                <span className="font-normal text-amber-700">
                   ({property.reviewsSummary.totalReviews})
                 </span>
-              </div>
-            ) : (
-              <div className="h-4" />
-            )}
+              </span>
+            ) : null}
           </div>
 
-          {/* Title */}
-          <h3
-            title={property.title}
-            className="text-base font-bold text-slate-900 group-hover:text-blue-600 line-clamp-1 transition-colors"
-          >
-            {property.title}
+          <h3 className="truncate">
+            <button
+              type="button"
+              onClick={() => onSelect(property)}
+              className="max-w-full truncate text-left font-serif text-base font-semibold text-[#0B1B2B] transition-colors hover:text-[#1565C0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2196F3] focus-visible:ring-offset-2"
+              title={property.title}
+            >
+              {property.title}
+            </button>
           </h3>
 
-          {/* Address */}
-          <p className="text-xs flex items-center gap-1.5 mt-1 mb-2.5 text-slate-500 line-clamp-1">
-            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <p className="mb-2.5 mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1565C0]" aria-hidden="true" />
             <span className="truncate">
               {property.address}, {property.city}
             </span>
           </p>
 
-          {/* Key Unit Attributes */}
-          <div className="flex items-center gap-3 py-2 text-xs font-medium rounded-xl px-3 my-2 bg-slate-50 border border-slate-200/70 text-slate-700">
-            <div className="flex items-center gap-1.5">
-              <Bed className="w-3.5 h-3.5 text-blue-600" />
-              <span>{bedroomsLabel}</span>
-            </div>
-            <span className="text-slate-300">•</span>
-            <div className="flex items-center gap-1.5">
-              <Bath className="w-3.5 h-3.5 text-blue-600" />
-              <span>{property.units[0]?.bathrooms ?? 1} Bath</span>
-            </div>
-            {property.units[0]?.areaSqft && (
-              <>
-                <span className="text-slate-300">•</span>
-                <span>{property.units[0].areaSqft} sq.ft</span>
-              </>
-            )}
+          <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#132d45]">
+            <span className="flex items-center gap-1.5">
+              <Bed className="h-3.5 w-3.5 text-[#1565C0]" aria-hidden="true" />
+              {bedroomsLabel}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Bath className="h-3.5 w-3.5 text-[#1565C0]" aria-hidden="true" />
+              {property.units[0]?.bathrooms ?? 1} bath
+            </span>
+            {property.units[0]?.areaSqft ? (
+              <span className="font-mono text-[11px] tabular-nums">{property.units[0].areaSqft} sq ft</span>
+            ) : null}
           </div>
 
-          {/* Amenities Chips */}
-          <div className="flex flex-wrap gap-1.5 mt-2.5 h-8 overflow-hidden content-start">
-            {property.amenities.slice(0, 3).map((am) => (
+          <div className="mt-2.5 flex h-7 flex-wrap gap-1.5 overflow-hidden content-start">
+            {property.amenities.slice(0, 3).map((amenity) => (
               <span
-                key={am.id}
-                className="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60 whitespace-nowrap"
+                key={amenity.id}
+                className="whitespace-nowrap rounded-md border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-slate-600"
               >
-                {am.name}
+                {amenity.name}
               </span>
             ))}
             {property.amenities.length > 3 && (
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 whitespace-nowrap">
+              <span className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500">
                 +{property.amenities.length - 3} more
               </span>
             )}
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="pt-3.5 mt-3 flex items-center gap-2 border-t border-slate-100">
+        <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3.5">
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(property);
-            }}
-            className="flex-1 text-center py-2 px-3 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+            onClick={() => onSelect(property)}
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0B1B2B] px-3 font-heading text-xs font-semibold text-white transition-colors hover:bg-[#132d45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2196F3] focus-visible:ring-offset-2"
           >
-            View Units
+            View home
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onApply(property);
-            }}
-            className="flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+            onClick={() => onApply(property)}
+            className="btn-secondary btn-sm justify-center font-heading"
           >
-            <span>Apply</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            Apply
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

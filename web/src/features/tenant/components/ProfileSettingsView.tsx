@@ -23,7 +23,6 @@ import {
   Bell,
   Home,
   CheckCircle2,
-  Sparkles,
   Smartphone,
   Laptop,
   Lock,
@@ -95,29 +94,29 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
 
   return (
     <div className="max-w-4xl space-y-6">
-      {/* ── 1. Page Header with Profile Completion Banner ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* ── 1. Editorial Resident Identity Banner ── */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-blue-50 border border-blue-200 text-blue-700">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            Resident Account Settings
+          <div className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            Resident Identity &amp; Dossier
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Settings & Resident Identity
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Settings and resident identity
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Manage your verified resident credentials, housing survey criteria, and communication channels
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Manage verified credentials, calibrated housing survey filters, and legal notification preferences.
           </p>
         </div>
 
         {/* Profile completion badge */}
-        <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs self-start sm:self-auto">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm border border-emerald-100">
+        <div className="flex items-center gap-3 self-start rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 sm:self-auto">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 font-mono text-sm font-bold text-emerald-700">
             95%
           </div>
           <div>
-            <span className="text-xs font-bold text-slate-900 block">Profile Completed</span>
-            <span className="text-[11px] text-slate-400">Google OAuth Verified</span>
+            <span className="block font-heading text-xs font-bold text-[#0B1B2B]">Profile completed</span>
+            <span className="font-mono text-[11px] text-slate-500">Session verified</span>
           </div>
         </div>
       </div>
@@ -154,7 +153,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                         className="w-16 h-16 rounded-2xl object-cover ring-2 ring-blue-500/20 shadow-xs"
                       />
                     ) : (
-                      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-md">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-blue-700 text-2xl font-bold text-white">
                         {user?.name?.[0]?.toUpperCase() ?? 'T'}
                       </div>
                     )}
@@ -183,7 +182,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    leftIcon={<User className="w-4 h-4 text-slate-400" />}
+                    leftIcon={<User className="w-4 h-4 text-slate-500" />}
                     placeholder="e.g. Dipesh Raj Shrestha"
                   />
 
@@ -194,7 +193,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+977 98XXXXXXXX"
-                    leftIcon={<Phone className="w-4 h-4 text-slate-400" />}
+                    leftIcon={<Phone className="w-4 h-4 text-slate-500" />}
                   />
 
                   <div className="sm:col-span-2">
@@ -211,7 +210,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     label="Permanent / Citizenship Municipality"
                     value={permanentAddress}
                     onChange={(e) => setPermanentAddress(e.target.value)}
-                    leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+                    leftIcon={<MapPin className="w-4 h-4 text-slate-500" />}
                     placeholder="e.g. Kathmandu Metropolitan City, Ward 10"
                   />
 
@@ -219,7 +218,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     label="Emergency Contact Person & Phone"
                     value={emergencyContact}
                     onChange={(e) => setEmergencyContact(e.target.value)}
-                    leftIcon={<Phone className="w-4 h-4 text-slate-400" />}
+                    leftIcon={<Phone className="w-4 h-4 text-slate-500" />}
                     placeholder="Name & Contact number"
                   />
                 </div>
@@ -227,12 +226,12 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                 {/* Submit Row */}
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                   {saveSuccess ? (
-                    <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1.5 animate-pulse">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       Profile updated successfully
                     </span>
                   ) : (
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-500">
                       Changes will be reflected across your digital lease agreements
                     </span>
                   )}
@@ -279,19 +278,19 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                   variant="outline"
                   size="sm"
                   onClick={onRetakeOnboarding}
-                  leftIcon={<RotateCcw className="w-3.5 h-3.5 text-blue-600" />}
-                  className="font-bold cursor-pointer shrink-0"
+                  leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                  className="font-semibold shrink-0"
                 >
-                  Recalibrate Survey
+                  Recalibrate survey
                 </ShimmerButton>
               </div>
 
               {preferences ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5 text-xs">
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                      <Home className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Housing Layout</span>
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <Home className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+                      <span>Housing layout</span>
                     </div>
                     <strong className="text-sm text-slate-900 capitalize block font-bold">
                       {preferences.housingType.replace('_', ' ')}
@@ -300,9 +299,9 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                      <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Target Budget</span>
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <DollarSign className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+                      <span>Target budget</span>
                     </div>
                     <strong className="text-sm text-slate-900 capitalize block font-bold">
                       {preferences.budgetBracket}
@@ -311,9 +310,9 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                      <Calendar className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Move-in Timeline</span>
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <Calendar className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+                      <span>Move-in timeline</span>
                     </div>
                     <strong className="text-sm text-slate-900 capitalize block font-bold">
                       {preferences.moveInTimeline.replace('_', ' ')}
@@ -322,9 +321,9 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                      <User className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Household Size</span>
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <User className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+                      <span>Household size</span>
                     </div>
                     <strong className="text-sm text-slate-900 capitalize block font-bold">
                       {preferences.householdSize}
@@ -339,18 +338,18 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     variant="primary"
                     size="sm"
                     onClick={onRetakeOnboarding}
-                    leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+                    leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
                   >
-                    Take Preference Survey
+                    Take preference survey
                   </ShimmerButton>
                 </div>
               )}
 
               {/* Priority Amenities Wishlist */}
               <div className="p-5 rounded-2xl bg-blue-50/50 border border-blue-200/70 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-900">
-                  <Sparkles className="w-4 h-4 text-blue-600" />
-                  <span>Configured Priority Amenities for 100% Matches</span>
+                <div className="flex items-center gap-2 text-xs font-semibold text-blue-900">
+                  <Home className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                  <span>Priority amenities used for matching</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {[
@@ -426,7 +425,7 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
                     key: 'marketTrends' as const,
                     title: 'Kathmandu Valley Rental Trends & New Listings',
                     desc: 'Weekly summary of newly verified homes in your preferred neighborhood.',
-                    icon: Sparkles,
+                    icon: Home,
                   },
                 ].map(({ key, title, desc, icon: Icon }) => (
                   <div key={key} className="pt-4 pb-3 flex items-start justify-between gap-4">
@@ -442,16 +441,24 @@ export function ProfileSettingsView({ onRetakeOnboarding }: ProfileSettingsViewP
 
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={notifications[key]}
+                      aria-label={title}
                       onClick={() => toggleNotification(key)}
-                      className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                        notifications[key] ? 'bg-blue-600' : 'bg-slate-300'
-                      }`}
+                      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                     >
                       <span
-                        className={`w-5 h-5 rounded-full bg-white shadow-md absolute top-0.5 transition-transform ${
-                          notifications[key] ? 'right-0.5' : 'left-0.5'
+                        className={`relative h-6 w-11 rounded-full transition-colors ${
+                          notifications[key] ? 'bg-blue-600' : 'bg-slate-300'
                         }`}
-                      />
+                        aria-hidden="true"
+                      >
+                        <span
+                          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                            notifications[key] ? 'right-0.5' : 'left-0.5'
+                          }`}
+                        />
+                      </span>
                     </button>
                   </div>
                 ))}

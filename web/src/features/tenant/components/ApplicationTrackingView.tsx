@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { RentalApplication, LeaseAgreement } from '@/types/tenant';
 import { tenantService } from '@/features/tenant/tenant.service';
+import { ModernModal } from '@/components/ui';
 
 interface ApplicationTrackingViewProps {
   applications: RentalApplication[];
@@ -42,12 +43,14 @@ export function ApplicationTrackingView({
   onBrowseMore,
 }: ApplicationTrackingViewProps) {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
+  const pendingCancelApp = applications.find((app) => app.id === pendingCancelId) ?? null;
 
   const handleCancel = async (id: string) => {
-    if (!confirm('Are you sure you want to cancel this application?')) return;
     setCancellingId(id);
     try {
       await tenantService.cancelApplication(id);
+      setPendingCancelId(null);
       onRefresh();
     } finally {
       setCancellingId(null);
@@ -113,11 +116,21 @@ export function ApplicationTrackingView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">My Rental Applications</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Track application stages, landlord reviews, and legal lease offers
-        </p>
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
+        <div>
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            Five-Stage Approval Pipeline
+          </span>
+          <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Rental applications &amp; offers
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Follow landlord verification stages and proceed directly to compulsory digital lease execution.
+          </p>
+        </div>
+        <span className="self-start rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 font-mono text-xs font-semibold text-[#0B1B2B] sm:self-auto">
+          {applications.length} Active {applications.length === 1 ? 'File' : 'Files'}
+        </span>
       </div>
 
       <div className="grid gap-6">
@@ -160,18 +173,18 @@ export function ApplicationTrackingView({
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="font-mono text-xs text-blue-600 font-semibold">ID: {app.id}</span>
                       {isLeaseActive ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-600" />
                           ACTIVE TENANCY
                         </span>
                       ) : isAwaitingLandlord ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
                           <Clock className="w-3 h-3 text-amber-600" />
                           Awaiting Landlord Signature
                         </span>
                       ) : (
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                             isApproved
                               ? 'bg-blue-50 text-blue-700 border border-blue-200'
                               : isCancelled || isRejected
@@ -252,12 +265,12 @@ export function ApplicationTrackingView({
                                   ? isLeaseActive ? 'text-emerald-700' : 'text-blue-600'
                                   : isCompleted
                                   ? 'text-slate-900'
-                                  : 'text-slate-400'
+                                  : 'text-slate-500'
                               }`}
                             >
                               {step.label}
                             </p>
-                            <span className="text-[10px] hidden sm:block mt-0.5 text-slate-500">
+                            <span className="text-[11px] hidden sm:block mt-0.5 text-slate-500">
                               {step.desc}
                             </span>
                           </div>
@@ -285,11 +298,11 @@ export function ApplicationTrackingView({
                     <button
                       type="button"
                       disabled={cancellingId === app.id}
-                      onClick={() => handleCancel(app.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-semibold transition-colors"
+                      onClick={() => setPendingCancelId(app.id)}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold text-rose-700 transition-colors hover:bg-rose-50 hover:text-rose-800"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{cancellingId === app.id ? 'Cancelling…' : 'Cancel Application'}</span>
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{cancellingId === app.id ? 'Cancelling…' : 'Cancel application'}</span>
                     </button>
                   )}
 
@@ -338,6 +351,51 @@ export function ApplicationTrackingView({
           );
         })}
       </div>
+
+      <ModernModal
+        isOpen={Boolean(pendingCancelApp)}
+        onClose={() => setPendingCancelId(null)}
+        title="Cancel this application?"
+        subtitle="This withdraws your rental application from the landlord. You can apply again later while the home is still available."
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPendingCancelId(null)}
+              disabled={Boolean(cancellingId)}
+              className="btn-secondary justify-center disabled:opacity-50"
+            >
+              Keep application
+            </button>
+            <button
+              type="button"
+              onClick={() => pendingCancelApp && handleCancel(pendingCancelApp.id)}
+              disabled={Boolean(cancellingId)}
+              className="btn-danger justify-center disabled:opacity-50"
+            >
+              {cancellingId ? 'Cancelling…' : 'Cancel application'}
+            </button>
+          </>
+        }
+      >
+        {pendingCancelApp && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="flex items-start gap-3">
+              <Building className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <div>
+                <p className="font-semibold text-slate-900">{pendingCancelApp.property?.title}</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Unit {pendingCancelApp.unit?.unitIdentifier ?? '—'} ·{' '}
+                  {pendingCancelApp.createdAt
+                    ? `Submitted ${new Date(pendingCancelApp.createdAt).toLocaleDateString()}`
+                    : 'Submitted recently'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </ModernModal>
     </div>
   );
 }

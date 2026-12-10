@@ -9,9 +9,10 @@ const COOKIE_NAME = 'renthub_rt';
  * Secure flag is enabled only in production.
  */
 export function setRefreshCookie(res: Response, refreshToken: string): void {
+  const secureFlag = config.server.cookieSecure ?? config.server.isProduction;
   res.cookie(COOKIE_NAME, refreshToken, {
     httpOnly: true,
-    secure: config.server.isProduction,
+    secure: secureFlag,
     sameSite: 'lax',
     path: '/api/auth',
   });
@@ -23,9 +24,10 @@ export function setRefreshCookie(res: Response, refreshToken: string): void {
  * This only removes it from the browser cookie jar.
  */
 export function clearRefreshCookie(res: Response): void {
+  const secureFlag = config.server.cookieSecure ?? config.server.isProduction;
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
-    secure: config.server.isProduction,
+    secure: secureFlag,
     sameSite: 'lax',
     path: '/api/auth',
   });

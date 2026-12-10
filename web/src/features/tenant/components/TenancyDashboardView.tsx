@@ -98,7 +98,7 @@ function ProgressRing({
           <span className="text-sm font-bold text-slate-900">{label}</span>
         </div>
       </div>
-      <span className="text-[10px] text-center leading-tight max-w-[76px] text-slate-500 font-medium">
+      <span className="max-w-[76px] text-center text-[11px] font-medium leading-tight text-slate-500">
         {sublabel}
       </span>
     </div>
@@ -110,57 +110,64 @@ function StatCard({
   label,
   value,
   sub,
-  gradient,
+  tone = 'blue',
   onClick,
-  pulse,
 }: {
   icon: React.ElementType;
   label: string;
   value: string;
   sub: string;
-  gradient: string;
+  tone?: 'blue' | 'emerald' | 'amber' | 'slate';
   onClick?: () => void;
-  pulse?: boolean;
 }) {
-  return (
-    <motion.div
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={onClick}
-      className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 cursor-pointer relative overflow-hidden select-none hover:shadow-md transition-all duration-200"
-    >
-      <div className="flex flex-col justify-between h-full gap-3">
-        <div className="flex items-center justify-between">
-          <div
-            className={`w-11 h-11 rounded-xl bg-gradient-to-br ${gradient} text-white flex items-center justify-center shadow-xs`}
-          >
-            <Icon className="w-5 h-5" />
-          </div>
-          {pulse && (
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
-            </span>
-          )}
+  const toneClasses = {
+    blue: 'bg-blue-50 text-blue-700',
+    emerald: 'bg-emerald-50 text-emerald-700',
+    amber: 'bg-amber-50 text-amber-700',
+    slate: 'bg-slate-100 text-slate-700',
+  };
+
+  const content = (
+    <div className="flex h-full flex-col justify-between gap-3">
+      <div className="flex items-center justify-between">
+        <div
+          className={`flex h-11 w-11 items-center justify-center rounded-lg ${toneClasses[tone]}`}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            {label}
-          </p>
-          <p className="text-base font-bold text-slate-900 mt-1 leading-tight">
-            {value}
-          </p>
-          <p className="text-[11px] mt-0.5 text-slate-500">{sub}</p>
-        </div>
-        {onClick && (
-          <div className="flex items-center gap-1 text-xs font-semibold text-blue-600 pt-1">
-            <span>Open</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </div>
-        )}
       </div>
-    </motion.div>
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="mt-1 text-base font-bold leading-tight text-slate-900">{value}</p>
+        <p className="mt-0.5 text-[11px] text-slate-500">{sub}</p>
+      </div>
+      {onClick && (
+        <div className="flex items-center gap-1 pt-1 text-xs font-semibold text-blue-700">
+          <span>Open</span>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </div>
+      )}
+    </div>
   );
+
+  const classes =
+    'relative w-full select-none overflow-hidden rounded-xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-slate-300 hover:shadow-md';
+
+  if (onClick) {
+    return (
+      <motion.button
+        type="button"
+        whileHover={{ y: -2 }}
+        whileTap={{ scale: 0.99 }}
+        onClick={onClick}
+        className={classes}
+      >
+        {content}
+      </motion.button>
+    );
+  }
+
+  return <motion.div className={classes}>{content}</motion.div>;
 }
 
 export function TenancyDashboardView({
@@ -251,8 +258,8 @@ export function TenancyDashboardView({
               }`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isTerminated ? 'bg-rose-500' : isPendingSignature ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isTerminated ? 'bg-rose-500' : isPendingSignature ? 'bg-amber-500' : 'bg-emerald-500'
                 }`}
               />
               {isTerminated ? 'Terminated Early' : isPendingSignature ? 'Signature Pending' : 'Active Tenancy'}
@@ -269,13 +276,13 @@ export function TenancyDashboardView({
                   <Home className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1B2B] tracking-tight">
                     {lease.unitIdentifier}
                   </h1>
-                  <p className="font-semibold text-sm mt-0.5 truncate text-blue-600">
+                  <p className="font-heading font-semibold text-sm mt-0.5 truncate text-[#1565C0]">
                     {lease.propertyTitle}
                   </p>
-                  <p className="text-xs truncate text-slate-500">
+                  <p className="font-mono text-[11px] truncate text-slate-500">
                     {lease.propertyAddress}, {lease.propertyCity}
                   </p>
                 </div>
@@ -333,10 +340,10 @@ export function TenancyDashboardView({
               />
               <div className="hidden sm:flex flex-col items-center gap-1.5">
                 <div className="w-[80px] h-[80px] rounded-full flex flex-col items-center justify-center bg-slate-50 border border-slate-200">
-                  <span className="text-xl font-extrabold text-slate-900">{daysLeft}</span>
-                  <span className="text-[10px] text-slate-500">days</span>
+                  <span className="text-xl font-bold tabular-nums text-slate-900">{daysLeft}</span>
+                  <span className="text-[11px] text-slate-500">days</span>
                 </div>
-                <span className="text-[10px] text-center text-slate-500">
+                <span className="text-[11px] text-center text-slate-500">
                   {isTerminated ? 'terminated' : 'remaining'}
                 </span>
               </div>
@@ -438,7 +445,7 @@ export function TenancyDashboardView({
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-amber-50 via-orange-50/40 to-amber-50 border border-amber-300 shadow-xs"
+            className="flex flex-col items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-xs sm:flex-row sm:items-center sm:p-5"
           >
             <div className="flex items-center gap-3.5">
               <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-amber-500 text-white shadow-xs">
@@ -470,36 +477,33 @@ export function TenancyDashboardView({
         <StatCard
           icon={FileText}
           label="Lease Agreement"
-          value={lease.signedAt ? 'Signed & Active' : 'Needs Signature'}
-          sub={lease.signedAt ? `Signed ${new Date(lease.signedAt).toLocaleDateString()}` : 'Review & sign digitally'}
-          gradient="from-blue-600 to-indigo-600"
+          value={lease.signedAt ? 'Signed and active' : 'Needs signature'}
+          sub={lease.signedAt ? `Signed ${new Date(lease.signedAt).toLocaleDateString()}` : 'Review and sign digitally'}
+          tone="blue"
           onClick={onOpenLeaseModal}
-          pulse={!lease.signedAt}
         />
         <StatCard
           icon={CreditCard}
           label="Rent Payments"
-          value={nextPayment ? `NPR ${nextPayment.amount.toLocaleString()}` : 'All Settled ✓'}
+          value={nextPayment ? `NPR ${nextPayment.amount.toLocaleString()}` : 'All settled'}
           sub={nextPayment ? `Due: ${nextPayment.dueDate}` : `${paidCount} invoices paid`}
-          gradient="from-emerald-600 to-teal-600"
+          tone={nextPayment ? 'amber' : 'emerald'}
           onClick={onOpenPayRentModal}
-          pulse={!!nextPayment}
         />
         <StatCard
           icon={Wrench}
           label="Maintenance"
-          value={openMaintCount > 0 ? `${openMaintCount} Open` : 'No Issues'}
+          value={openMaintCount > 0 ? `${openMaintCount} open` : 'No issues'}
           sub={openMaintCount > 0 ? 'Tickets in progress' : 'All resolved'}
-          gradient="from-amber-600 to-orange-600"
+          tone={openMaintCount > 0 ? 'amber' : 'emerald'}
           onClick={onOpenMaintenanceModal}
-          pulse={openMaintCount > 0}
         />
         <StatCard
           icon={ShieldCheck}
-          label="Disputes & Rights"
+          label="Disputes and rights"
           value="Protected"
           sub="Muluki Civil Code 2074"
-          gradient="from-violet-600 to-purple-600"
+          tone="slate"
           onClick={onOpenDisputeModal}
         />
       </div>
@@ -578,7 +582,7 @@ export function TenancyDashboardView({
                 </span>
               </div>
               <motion.div animate={{ rotate: covenantsOpen ? 90 : 0 }} transition={{ duration: 0.2 }}>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
+                <ChevronRight className="w-4 h-4 text-slate-500" />
               </motion.div>
             </button>
             <AnimatePresence initial={false}>
@@ -595,7 +599,7 @@ export function TenancyDashboardView({
                       { icon: CreditCard, c: 'text-emerald-600', t: 'Rent Due Date', d: 'Cleared by the 5th of each month via RentHub digital payment.' },
                       { icon: Home, c: 'text-blue-600', t: 'Quiet Enjoyment', d: 'Landlord must give 24h written notice before any premises entry.' },
                       { icon: Key, c: 'text-amber-600', t: 'Deposit Protection', d: `NPR ${lease.agreedDeposit.toLocaleString()} refunded within 14 days of lease completion.` },
-                      { icon: Zap, c: 'text-purple-600', t: 'Utilities', d: 'Electricity (NEA), water, and internet billed separately at actuals.' },
+                      { icon: Zap, c: 'text-slate-500', t: 'Utilities', d: 'Electricity (NEA), water, and internet billed separately at actuals.' },
                     ].map(({ c, t, d }) => (
                       <div
                         key={t}
@@ -648,7 +652,7 @@ export function TenancyDashboardView({
                     </div>
                     <div>
                       <p className="text-xs font-bold text-slate-900">{p.billingMonth}</p>
-                      <p className="text-[10px] font-mono text-slate-500">{p.invoiceNumber}</p>
+                      <p className="text-[11px] font-mono text-slate-500">{p.invoiceNumber}</p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -656,8 +660,8 @@ export function TenancyDashboardView({
                       NPR {p.amount.toLocaleString()}
                     </p>
                     <span
-                      className={`text-[10px] font-bold ${
-                        p.status === 'PAID' ? 'text-emerald-600' : 'text-amber-600'
+                      className={`text-[11px] font-semibold ${
+                        p.status === 'PAID' ? 'text-emerald-700' : 'text-amber-700'
                       }`}
                     >
                       {p.status === 'PAID' ? `via ${p.paymentMethod ?? 'Platform'}` : 'PENDING'}

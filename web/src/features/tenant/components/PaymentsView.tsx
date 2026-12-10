@@ -31,29 +31,41 @@ export function PaymentsView({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Rent & Payments Ledger</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Track monthly billing cycles, digital payment receipts, and security deposits
-        </p>
+      {/* Editorial Settlement Ledger Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
+        <div>
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            Financial Settlement &amp; Receipts
+          </span>
+          <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Rent and payments ledger
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Track monthly billing cycles, verified eSewa / Khalti digital receipts, and refundable deposits.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+          <span className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 font-semibold text-[#0B1B2B]">
+            eSewa · Khalti · ConnectIPS
+          </span>
+        </div>
       </div>
 
       {/* Top Banner: Upcoming Due */}
       {pendingPayment ? (
-        <div className="rounded-2xl p-6 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white border border-blue-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#2196F3]/30 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFC] p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
           <div className="flex items-center gap-4">
-            <div className="w-13 h-13 rounded-2xl flex items-center justify-center bg-blue-600 text-white shrink-0 shadow-xs">
-              <CreditCard className="w-6 h-6" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0B1B2B] text-white shadow-sm">
+              <CreditCard className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <span className="text-[11px] uppercase tracking-wider font-bold text-blue-700 block">
+              <span className="block font-mono text-[11px] font-semibold uppercase tracking-widest text-[#1565C0]">
                 Upcoming Rent Invoice · {pendingPayment.billingMonth}
               </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5 tracking-tight">
+              <div className="mt-0.5 font-serif text-2xl font-bold tabular-nums tracking-tight text-[#0B1B2B] sm:text-3xl">
                 NPR {pendingPayment.amount.toLocaleString()}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="mt-0.5 font-mono text-[11px] text-slate-600">
                 Due date: {pendingPayment.dueDate}
               </p>
             </div>
@@ -105,7 +117,7 @@ export function PaymentsView({
           onChange={(id) => setFilter(id as 'ALL' | 'PAID' | 'PENDING')}
         />
 
-        <span className="text-xs text-slate-500 font-medium">
+        <span className="text-xs font-medium text-slate-600">
           {filtered.length} records
         </span>
       </div>
@@ -128,7 +140,7 @@ export function PaymentsView({
             <tbody className="divide-y divide-slate-100">
               {filtered.map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50/75 transition-colors">
-                  <td className="py-3.5 px-5 font-mono font-semibold text-blue-600">
+                  <td className="py-3.5 px-5 font-mono font-semibold text-blue-700">
                     {item.invoiceNumber}
                   </td>
                   <td className="py-3.5 px-4 font-bold text-slate-900">{item.billingMonth}</td>

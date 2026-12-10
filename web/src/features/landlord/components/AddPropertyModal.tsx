@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { motion } from 'motion/react';
 import {
-  X,
   Plus,
   Trash2,
   Check,
@@ -25,6 +23,7 @@ import {
   StepIndicator,
   ShimmerButton,
   StatusPill,
+  ModernModal,
 } from '@/components/ui';
 
 interface AddPropertyModalProps {
@@ -35,7 +34,7 @@ interface AddPropertyModalProps {
 // Leaflet default pin icon fix
 const customPin = L.divIcon({
   className: 'custom-landlord-pin',
-  html: `<div style="background-color: #059669; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white;">
+  html: `<div style="background-color: #1d4ed8; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white;">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
   </div>`,
   iconSize: [28, 28],
@@ -49,6 +48,47 @@ function FlyToLocation({ position }: { position: [number, number] }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position[0], position[1]]);
   return null;
+}
+
+function MapInvalidateSize() {
+  const map = useMap();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [map]);
+  return null;
+}
+
+async function compressPhotoIfNeeded(file: File): Promise<string> {
+  const raw = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  if (file.size <= 1.2 * 1024 * 1024) return raw;
+
+  return await new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
 }
 
 function MapPinPicker({
@@ -113,38 +153,53 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
   const [isPhotoDragOver, setIsPhotoDragOver] = useState(false);
   const photoFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handlePhotoFilesSelected = (fileList: FileList | null) => {
+  const handlePhotoFilesSelected = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
+    setErrorMsg(null);
     const files = Array.from(fileList);
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = () => {
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        setErrorMsg(`"${file.name}" is not a supported image format.`);
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setErrorMsg(`"${file.name}" exceeds the 10MB limit per photo.`);
+        continue;
+      }
+      try {
+        const compressedData = await compressPhotoIfNeeded(file);
         setPhotos((prev) => {
           const isCover = prev.length === 0;
           return [
             ...prev,
             {
               id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              data: reader.result as string,
+              data: compressedData,
               caption: file.name.replace(/\.[^/.]+$/, ''),
               isCover,
             },
           ];
         });
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch {
+        setErrorMsg(`Failed to read image "${file.name}".`);
+      }
+    }
   };
 
   const handleAddUrlPhoto = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!urlPhotoInput.trim()) return;
+    const trimmed = urlPhotoInput.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\/.+/i.test(trimmed)) {
+      setErrorMsg('Please enter a valid http:// or https:// image URL.');
+      return;
+    }
+    setErrorMsg(null);
     setPhotos((prev) => [
       ...prev,
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        url: urlPhotoInput.trim(),
+        url: trimmed,
         caption: captionPhotoInput.trim() || undefined,
         isCover: prev.length === 0,
       },
@@ -232,10 +287,57 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
     );
   }, [step, geoState]);
 
+  const validateStepAndAdvance = () => {
+    setErrorMsg(null);
+    if (step === 1) {
+      if (title.trim().length < 2) {
+        setErrorMsg('Property name must be at least 2 characters.');
+        return;
+      }
+      if (address.trim().length < 3) {
+        setErrorMsg('Street address must be at least 3 characters.');
+        return;
+      }
+    }
+    if (step === 3) {
+      const seenIdentifiers = new Set<string>();
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        const ident = (u.unitIdentifier || '').trim();
+        if (!ident) {
+          setErrorMsg(`Unit #${i + 1} needs a unit name/identifier.`);
+          return;
+        }
+        const key = ident.toLowerCase();
+        if (seenIdentifiers.has(key)) {
+          setErrorMsg(`Duplicate unit identifier "${ident}". Each unit in a property must have a unique name.`);
+          return;
+        }
+        seenIdentifiers.add(key);
+        if (!u.monthlyRent || Number(u.monthlyRent) <= 0) {
+          setErrorMsg(`Unit "${ident}" must have a positive monthly rent in NPR.`);
+          return;
+        }
+      }
+    }
+    setStep((s) => Math.min(5, s + 1) as any);
+  };
+
   const handleFinalSubmit = async () => {
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
+      const sanitizedUnits: CreateUnitDto[] = units.map((u) => ({
+        ...u,
+        unitIdentifier: u.unitIdentifier.trim(),
+        floorNumber: Number(u.floorNumber) || 1,
+        bedrooms: Math.max(0, Number(u.bedrooms) || 0),
+        bathrooms: Math.max(0, Number(u.bathrooms) || 0),
+        areaSqft: u.areaSqft && Number(u.areaSqft) > 0 ? Number(u.areaSqft) : undefined,
+        monthlyRent: Number(u.monthlyRent),
+        securityDeposit: Math.max(0, Number(u.securityDeposit) || 0),
+      }));
+
       const propertyDto: CreatePropertyDto = {
         title: title.trim(),
         description: description.trim() || undefined,
@@ -253,7 +355,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
         })),
       };
 
-      await onSubmit(propertyDto, units);
+      await onSubmit(propertyDto, sanitizedUnits);
       if (isMountedRef.current) {
         onClose();
       }
@@ -266,58 +368,84 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
-      >
-        {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-sm">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 tracking-tight">List New Property</h2>
-                <StatusPill variant="success" size="sm">Step {step}/5</StatusPill>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">{
-                step === 1 ? 'Building Details' :
-                step === 2 ? 'PostGIS Location Pin' :
-                step === 3 ? 'Rentable Units Configuration' :
-                step === 4 ? 'Property Photos & Media' :
-                'Review & Confirm'
-              }</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <ModernModal
+      isOpen
+      onClose={onClose}
+      maxWidth="2xl"
+      title={
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+            <Building2 className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="font-display text-lg font-bold text-slate-950">List a new property</span>
+          <StatusPill variant="info" size="sm">
+            Step {step} of 5
+          </StatusPill>
         </div>
+      }
+      subtitle={
+        step === 1
+          ? 'Building details'
+          : step === 2
+          ? 'Location pin'
+          : step === 3
+          ? 'Rentable units'
+          : step === 4
+          ? 'Property photos'
+          : 'Review and publish'
+      }
+      footer={
+        <div className="flex w-full items-center justify-between gap-3">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.max(1, s - 1) as any)}
+              className="btn-secondary justify-center"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              Back
+            </button>
+          ) : (
+            <span />
+          )}
 
-        {/* Step Progress Bar */}
-        <div className="px-6 pt-4 pb-1">
-          <StepIndicator
-            currentStep={step}
-            steps={[
-              { label: 'Details', icon: <Building2 className="w-3.5 h-3.5" /> },
-              { label: 'Location', icon: <MapPin className="w-3.5 h-3.5" /> },
-              { label: 'Units', icon: <Home className="w-3.5 h-3.5" /> },
-              { label: 'Photos', icon: <Camera className="w-3.5 h-3.5" /> },
-              { label: 'Review', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
-            ]}
-          />
+          {step < 5 ? (
+            <ShimmerButton
+              size="md"
+              variant="primary"
+              disabled={step === 1 && (title.trim().length < 2 || address.trim().length < 3)}
+              onClick={validateStepAndAdvance}
+              rightIcon={<ChevronRight className="w-4 h-4" />}
+            >
+              Next
+            </ShimmerButton>
+          ) : (
+            <ShimmerButton
+              size="md"
+              variant="primary"
+              disabled={isSubmitting}
+              isLoading={isSubmitting}
+              onClick={handleFinalSubmit}
+              leftIcon={<Check className="w-4 h-4" />}
+            >
+              {isSubmitting ? 'Creating…' : 'Confirm and publish'}
+            </ShimmerButton>
+          )}
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <StepIndicator
+          currentStep={step}
+          steps={[
+            { label: 'Details', icon: <Building2 className="w-3.5 h-3.5" /> },
+            { label: 'Location', icon: <MapPin className="w-3.5 h-3.5" /> },
+            { label: 'Units', icon: <Home className="w-3.5 h-3.5" /> },
+            { label: 'Photos', icon: <Camera className="w-3.5 h-3.5" /> },
+            { label: 'Review', icon: <ClipboardCheck className="w-3.5 h-3.5" /> },
+          ]}
+        />
 
-        {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
               {errorMsg}
@@ -333,7 +461,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                 placeholder="e.g. Sanepa Residency or Lalitpur Garden Villa"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                leftIcon={<Building2 className="w-4 h-4 text-slate-400" />}
+                leftIcon={<Building2 className="w-4 h-4 text-slate-500" />}
               />
 
               <div className="grid sm:grid-cols-2 gap-4">
@@ -346,6 +474,9 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                     { value: 'Kathmandu', label: 'Kathmandu' },
                     { value: 'Lalitpur', label: 'Lalitpur' },
                     { value: 'Bhaktapur', label: 'Bhaktapur' },
+                    { value: 'Pokhara', label: 'Pokhara' },
+                    { value: 'Biratnagar', label: 'Biratnagar' },
+                    { value: 'Chitwan', label: 'Chitwan' },
                   ]}
                 />
 
@@ -363,7 +494,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                 placeholder="e.g. Ward 2, Sanepa Chowk (near British School)"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+                leftIcon={<MapPin className="w-4 h-4 text-slate-500" />}
               />
 
               <div className="grid sm:grid-cols-2 gap-4">
@@ -403,12 +534,30 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                 </div>
               )}
               {(geoState === 'idle' || geoState === 'done') && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
-                  <span className="font-bold block">Pin Your Exact Building Location</span>
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
+                  <span className="block font-semibold">Pin your exact building location</span>
                   {geoState === 'done' ? 'Map centered on your current location. ' : ''}
-                  Click anywhere on the map to place the green pin. This stores accurate PostGIS coordinates (<code className="text-[10px] font-mono">GEOGRAPHY(Point, 4326)</code>) for geospatial tenant discovery.
+                  Click anywhere on the map to place the pin. This stores accurate PostGIS coordinates (<code className="text-[11px] font-mono">GEOGRAPHY(Point, 4326)</code>) for geospatial tenant discovery.
                 </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">Jump to area:</span>
+                {[
+                  { name: 'Kathmandu Center', pos: [27.708, 85.32] as [number, number] },
+                  { name: 'Sanepa / Lalitpur', pos: [27.684, 85.308] as [number, number] },
+                  { name: 'Bhaktapur', pos: [27.671, 85.429] as [number, number] },
+                ].map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() => setCoords(preset.pos)}
+                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
 
               <div className="h-64 sm:h-72 w-full rounded-2xl overflow-hidden border border-slate-200 relative z-0">
                 <MapContainer
@@ -421,6 +570,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
+                  <MapInvalidateSize />
                   <FlyToLocation position={coords} />
                   <MapPinPicker position={coords} onChange={setCoords} />
                 </MapContainer>
@@ -428,11 +578,11 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
 
               <div className="grid grid-cols-2 gap-3 text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Latitude</span>
+                  <span className="block text-[11px] text-slate-500">Latitude</span>
                   <span className="font-mono font-bold text-slate-800">{coords[0].toFixed(5)}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Longitude</span>
+                  <span className="block text-[11px] text-slate-500">Longitude</span>
                   <span className="font-mono font-bold text-slate-800">{coords[1].toFixed(5)}</span>
                 </div>
               </div>
@@ -543,8 +693,14 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                         label="Area (sq.ft)"
                         type="number"
                         min={100}
-                        value={u.areaSqft || ''}
-                        onChange={(e) => updateUnitField(idx, 'areaSqft', parseInt(e.target.value) || null)}
+                        value={u.areaSqft ?? ''}
+                        onChange={(e) =>
+                          updateUnitField(
+                            idx,
+                            'areaSqft',
+                            e.target.value ? parseInt(e.target.value, 10) || undefined : undefined
+                          )
+                        }
                         className="text-xs py-1.5"
                       />
                     </div>
@@ -564,13 +720,13 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                     Upload building exterior, lobby, room interiors, or floor layouts
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
                   {photos.length} {photos.length === 1 ? 'photo' : 'photos'} added
                 </span>
               </div>
 
               {/* Upload Dropzone */}
-              <div
+              <label
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsPhotoDragOver(true);
@@ -581,11 +737,10 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                   setIsPhotoDragOver(false);
                   handlePhotoFilesSelected(e.dataTransfer.files);
                 }}
-                onClick={() => photoFileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer ${
+                className={`block cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
                   isPhotoDragOver
-                    ? 'border-emerald-500 bg-emerald-50/60'
-                    : 'border-slate-200 hover:border-emerald-400 bg-slate-50/50'
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-slate-300 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40'
                 }`}
               >
                 <input
@@ -593,32 +748,26 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                   type="file"
                   multiple
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => handlePhotoFilesSelected(e.target.files)}
                 />
 
-                <div className="flex flex-col items-center">
-                  <div className="w-10 h-10 rounded-xl bg-white shadow-xs border border-slate-200 flex items-center justify-center text-emerald-600 mb-2">
-                    <Upload className="w-5 h-5" />
-                  </div>
-                  <span className="font-bold text-slate-800 text-xs">
-                    Click or drag & drop property photos from your device
+                <span className="flex flex-col items-center">
+                  <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-700 shadow-xs">
+                    <Upload className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <span className="text-[11px] text-slate-400 mt-0.5">
-                    Supports JPG, PNG, WEBP, and GIF up to 10MB each.
+                  <span className="text-xs font-semibold text-slate-800">
+                    Drag and drop property photos here
                   </span>
-                  <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-                    <ShimmerButton
-                      size="sm"
-                      variant="primary"
-                      onClick={() => photoFileInputRef.current?.click()}
-                      leftIcon={<Plus className="w-3 h-3" />}
-                    >
-                      Choose Images
-                    </ShimmerButton>
-                  </div>
-                </div>
-              </div>
+                  <span className="mt-0.5 text-[11px] text-slate-500">
+                    JPG, PNG, WEBP, or GIF up to 10MB each.
+                  </span>
+                  <span className="btn-primary btn-sm mt-2.5 inline-flex items-center gap-1.5">
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    Choose images
+                  </span>
+                </span>
+              </label>
 
               {/* Add by URL */}
               <div className="flex gap-2 items-end">
@@ -652,48 +801,53 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                     {photos.map((p) => (
                       <div
                         key={p.id}
-                        className={`group relative rounded-xl overflow-hidden border ${
+                        className={`group relative overflow-hidden rounded-xl border ${
                           p.isCover
-                            ? 'ring-2 ring-emerald-500 border-emerald-500 shadow-xs'
+                            ? 'border-blue-400 ring-2 ring-blue-600/15'
                             : 'border-slate-200'
                         }`}
                       >
-                        <div className="aspect-4/3 w-full bg-slate-100 relative">
+                        <div className="relative aspect-[4/3] w-full bg-slate-100">
                           <img
                             src={p.data || p.url}
                             alt={p.caption || 'Property'}
                             className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = '/placeholder.png';
+                            }}
                           />
                           {p.isCover && (
-                            <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[9px] font-bold flex items-center gap-0.5 shadow-xs">
-                              <Star className="w-2.5 h-2.5 fill-white" />
+                            <div className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-blue-700 px-1.5 py-0.5 text-[11px] font-semibold text-white shadow-xs">
+                              <Star className="w-3 h-3 fill-white" />
                               <span>Cover</span>
                             </div>
                           )}
-                          <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                          <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-slate-950/65 to-transparent p-1.5">
                             {!p.isCover && (
                               <button
                                 type="button"
                                 onClick={() => handleSetCoverPhoto(p.id)}
-                                className="p-1 bg-white hover:bg-emerald-50 text-slate-800 rounded-lg text-[10px] font-bold"
+                                className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white/95 text-blue-700 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                                aria-label={`Set ${p.caption || 'photo'} as cover`}
                                 title="Set as cover"
                               >
-                                <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                                <Star className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleRemovePhoto(p.id)}
-                              className="p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg"
+                              className="flex h-8 w-8 items-center justify-center rounded-md bg-rose-600 text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                              aria-label={`Remove ${p.caption || 'photo'}`}
                               title="Remove"
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
                         {p.caption && (
-                          <div className="p-1 bg-white border-t border-slate-100">
-                            <p className="text-[10px] text-slate-600 truncate font-medium">
+                          <div className="p-1.5 bg-white border-t border-slate-100">
+                            <p className="text-[11px] text-slate-600 truncate font-medium">
                               {p.caption}
                             </p>
                           </div>
@@ -703,8 +857,8 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
-                  💡 <strong>Tip:</strong> While photos are optional, properties with high-quality photos receive up to 5x more tenant inquiries! You can also upload photos later from your property dashboard.
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-[11px] text-amber-800">
+                  <strong>Tip:</strong> Properties with high-quality photos receive up to 5x more tenant inquiries. You can also upload photos later from your property dashboard.
                 </div>
               )}
             </div>
@@ -713,23 +867,23 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
           {/* STEP 5: REVIEW & CONFIRM */}
           {step === 5 && (
             <div className="space-y-4 text-xs">
-              <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2">
-                <span className="font-bold text-emerald-900 text-sm block">Property Summary</span>
-                <div className="grid sm:grid-cols-2 gap-2 text-slate-700">
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+                <span className="block text-sm font-semibold text-blue-950">Property summary</span>
+                <div className="grid gap-2 text-slate-700 sm:grid-cols-2">
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Title</span>
+                    <span className="block text-[11px] text-slate-500">Title</span>
                     <strong>{title}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Location</span>
+                    <span className="block text-[11px] text-slate-500">Location</span>
                     <strong>{address}, {city}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">Total Floors</span>
-                    <strong>{totalFloors} Floors</strong>
+                    <span className="block text-[11px] text-slate-500">Total floors</span>
+                    <strong>{totalFloors} floors</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[10px]">PostGIS Coords</span>
+                    <span className="block text-[11px] text-slate-500">PostGIS coordinates</span>
                     <span className="font-mono text-[11px]">{coords[0].toFixed(4)}, {coords[1].toFixed(4)}</span>
                   </div>
                 </div>
@@ -742,8 +896,8 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                     <span className="font-bold text-slate-900 block">
                       Uploaded Media ({photos.length} photos)
                     </span>
-                    <span className="text-[11px] text-emerald-700 font-semibold">
-                      Cover: {photos.find((p) => p.isCover)?.caption || 'Cover Selected'}
+                    <span className="text-[11px] text-blue-800 font-semibold">
+                      Cover: {photos.find((p) => p.isCover)?.caption || 'Selected'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -751,7 +905,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                       <div
                         key={p.id}
                         className={`relative shrink-0 w-20 h-16 rounded-xl overflow-hidden border ${
-                          p.isCover ? 'ring-2 ring-emerald-500' : 'border-slate-200'
+                          p.isCover ? 'ring-2 ring-blue-600/20 border-blue-400' : 'border-slate-200'
                         }`}
                       >
                         <img
@@ -760,7 +914,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                           className="w-full h-full object-cover"
                         />
                         {p.isCover && (
-                          <div className="absolute bottom-0 inset-x-0 bg-emerald-600 text-white text-[9px] text-center font-bold py-0.5">
+                          <div className="absolute bottom-0 inset-x-0 bg-blue-700 text-white text-[11px] text-center font-semibold py-0.5">
                             Cover
                           </div>
                         )}
@@ -784,7 +938,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
                           {u.bedrooms} BHK · Floor {u.floorNumber}
                         </span>
                       </div>
-                      <span className="font-bold text-emerald-700">
+                      <span className="font-semibold text-slate-900">
                         NPR {u.monthlyRent?.toLocaleString()} / mo
                       </span>
                     </div>
@@ -793,47 +947,7 @@ export function AddPropertyModal({ onClose, onSubmit }: AddPropertyModalProps) {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Modal Footer Controls */}
-        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/70">
-          {step > 1 ? (
-            <ShimmerButton
-              size="md"
-              variant="secondary"
-              onClick={() => setStep((s) => (s - 1) as any)}
-              leftIcon={<ChevronLeft className="w-4 h-4" />}
-            >
-              Back
-            </ShimmerButton>
-          ) : (
-            <div />
-          )}
-
-          {step < 5 ? (
-            <ShimmerButton
-              size="md"
-              variant="primary"
-              disabled={step === 1 && (!title.trim() || !address.trim())}
-              onClick={() => setStep((s) => (s + 1) as any)}
-              rightIcon={<ChevronRight className="w-4 h-4" />}
-            >
-              Next
-            </ShimmerButton>
-          ) : (
-            <ShimmerButton
-              size="md"
-              variant="primary"
-              disabled={isSubmitting}
-              isLoading={isSubmitting}
-              onClick={handleFinalSubmit}
-              leftIcon={<Check className="w-4 h-4" />}
-            >
-              {isSubmitting ? 'Creating…' : 'Confirm & Publish'}
-            </ShimmerButton>
-          )}
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </ModernModal>
   );
 }

@@ -10,17 +10,15 @@
  */
 
 import { useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  X,
   Star,
-  Sparkles,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
 import { tenantService } from '../tenant.service';
 import type { PropertyReview, CreateReviewInput } from '@/types/tenant';
+import { ModernModal, ShimmerButton } from '@/components/ui';
 
 interface WriteReviewModalProps {
   isOpen: boolean;
@@ -118,70 +116,79 @@ export function WriteReviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.2 }}
-        className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden my-8"
-      >
-        {/* Header */}
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
-              <Star className="w-5 h-5 fill-white text-white" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Verified Resident Review</h3>
-              <p className="text-xs text-slate-500 truncate max-w-[260px] sm:max-w-[320px]">
-                {propertyTitle}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <ModernModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="lg"
+      title={
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+            <Star className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="font-display text-lg font-bold text-slate-950">
+            Verified resident review
+          </span>
         </div>
-
+      }
+      subtitle={propertyTitle}
+      footer={
+        isSuccess ? (
+          <ShimmerButton variant="primary" size="md" onClick={onClose}>
+            Done
+          </ShimmerButton>
+        ) : (
+          <>
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="btn-secondary justify-center">
+              Cancel
+            </button>
+            <ShimmerButton
+              type="submit"
+              form="review-form"
+              variant="primary"
+              size="md"
+              isLoading={isSubmitting}
+              loadingText="Publishing review…"
+            >
+              Publish verified review
+            </ShimmerButton>
+          </>
+        )
+      }
+    >
         {/* Success Confirmation State */}
         {isSuccess ? (
-          <div className="p-10 text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="w-8 h-8" />
+          <div className="py-6 text-center space-y-4">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
             </div>
-            <h4 className="text-lg font-bold text-slate-900">Thank You for Your Feedback!</h4>
-            <p className="text-xs text-slate-600 max-w-xs mx-auto">
+            <h4 className="font-display text-lg font-bold text-slate-950">Thank you for your feedback</h4>
+            <p className="mx-auto max-w-sm text-sm leading-relaxed text-slate-600">
               Your verified review has been published. It helps future residents make confident housing decisions across Kathmandu Valley.
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          <form id="review-form" onSubmit={handleSubmit} className="space-y-5 text-xs">
             {/* Verified Tenancy Badge */}
             <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-medium">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
               <span>
                 Verified Tenancy: This review is linked to your official tenancy agreement.
               </span>
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
             {/* Overall Rating */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-900 block">
-                Overall Experience <span className="text-rose-500">*</span>
-              </label>
-              <div className="flex items-center gap-2">
+            <fieldset className="space-y-2">
+              <legend className="block text-xs font-semibold text-slate-800">
+                Overall experience <span className="text-rose-700">*</span>
+              </legend>
+              <div className="flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map((star) => {
                   const active = (hoverRating ?? rating) >= star;
                   return (
@@ -191,33 +198,35 @@ export function WriteReviewModal({
                       onMouseEnter={() => setHoverRating(star)}
                       onMouseLeave={() => setHoverRating(null)}
                       onClick={() => setRating(star)}
-                      className="p-1.5 focus:outline-none transition-transform hover:scale-110"
-                      aria-label={`${star} Stars`}
+                      className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                      aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                      aria-pressed={rating === star}
                     >
                       <Star
-                        className={`w-7 h-7 transition-colors ${
+                        className={`h-6 w-6 transition-colors ${
                           active
                             ? 'fill-amber-400 text-amber-400'
-                            : 'text-slate-200 fill-slate-100 hover:text-amber-200'
+                            : 'fill-slate-100 text-slate-200 hover:text-amber-300'
                         }`}
+                        aria-hidden="true"
                       />
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[11px] font-medium text-amber-700">
+              <p className="text-[11px] font-semibold text-amber-800">
                 {RATING_LABELS[hoverRating ?? rating]}
               </p>
-            </div>
+            </fieldset>
 
             {/* Detailed Sub-Ratings */}
             <div className="grid sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
               {/* Cleanliness */}
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-slate-700 block">
-                  Cleanliness & Upkeep
+                <span className="block text-[11px] font-semibold text-slate-700">
+                  Cleanliness and upkeep
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Cleanliness rating">
                   {[1, 2, 3, 4, 5].map((star) => {
                     const active = (hoverCleanliness ?? cleanlinessRating) >= star;
                     return (
@@ -227,30 +236,33 @@ export function WriteReviewModal({
                         onMouseEnter={() => setHoverCleanliness(star)}
                         onMouseLeave={() => setHoverCleanliness(null)}
                         onClick={() => setCleanlinessRating(star)}
-                        className="p-0.5 focus:outline-none"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                        aria-label={`Cleanliness ${star} star${star === 1 ? '' : 's'}`}
+                        aria-pressed={cleanlinessRating === star}
                       >
                         <Star
-                          className={`w-4 h-4 ${
+                          className={`h-5 w-5 ${
                             active
                               ? 'fill-amber-400 text-amber-400'
-                              : 'text-slate-200 fill-slate-100'
+                              : 'fill-slate-100 text-slate-300'
                           }`}
+                          aria-hidden="true"
                         />
                       </button>
                     );
                   })}
-                  <span className="text-[11px] font-bold text-slate-600 ml-1">
-                    {hoverCleanliness ?? cleanlinessRating} / 5
-                  </span>
                 </div>
+                <span className="block text-[11px] font-semibold text-slate-600">
+                  {hoverCleanliness ?? cleanlinessRating} of 5
+                </span>
               </div>
 
               {/* Landlord Communication */}
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-slate-700 block">
-                  Landlord Communication
+                <span className="block text-[11px] font-semibold text-slate-700">
+                  Landlord communication
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Landlord communication rating">
                   {[1, 2, 3, 4, 5].map((star) => {
                     const active = (hoverCommunication ?? communicationRating) >= star;
                     return (
@@ -260,30 +272,33 @@ export function WriteReviewModal({
                         onMouseEnter={() => setHoverCommunication(star)}
                         onMouseLeave={() => setHoverCommunication(null)}
                         onClick={() => setCommunicationRating(star)}
-                        className="p-0.5 focus:outline-none"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                        aria-label={`Landlord communication ${star} star${star === 1 ? '' : 's'}`}
+                        aria-pressed={communicationRating === star}
                       >
                         <Star
-                          className={`w-4 h-4 ${
+                          className={`h-5 w-5 ${
                             active
                               ? 'fill-amber-400 text-amber-400'
-                              : 'text-slate-200 fill-slate-100'
+                              : 'fill-slate-100 text-slate-300'
                           }`}
+                          aria-hidden="true"
                         />
                       </button>
                     );
                   })}
-                  <span className="text-[11px] font-bold text-slate-600 ml-1">
-                    {hoverCommunication ?? communicationRating} / 5
-                  </span>
                 </div>
+                <span className="block text-[11px] font-semibold text-slate-600">
+                  {hoverCommunication ?? communicationRating} of 5
+                </span>
               </div>
             </div>
 
             {/* Quick Experience Highlights (Tags) */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-900 block">
-                Highlights & Utility Feedback (Select all that apply)
-              </label>
+              <span className="block text-xs font-semibold text-slate-800">
+                Highlights and utility feedback (select all that apply)
+              </span>
               <div className="flex flex-wrap gap-2">
                 {QUICK_TAGS.map((tag) => {
                   const isSelected = selectedTags.includes(tag);
@@ -292,13 +307,14 @@ export function WriteReviewModal({
                       key={tag}
                       type="button"
                       onClick={() => toggleTag(tag)}
-                      className={`text-xs px-3 py-1.5 rounded-xl font-medium transition-all ${
+                      aria-pressed={isSelected}
+                      className={`min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
                         isSelected
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                          ? 'bg-blue-700 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      {isSelected ? `✓ ${tag}` : `+ ${tag}`}
+                      {tag}
                     </button>
                   );
                 })}
@@ -307,54 +323,25 @@ export function WriteReviewModal({
 
             {/* Written Review */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-900 block">
-                Detailed Review
+              <label htmlFor="review-text" className="block text-xs font-semibold text-slate-800">
+                Detailed review
               </label>
               <textarea
+                id="review-text"
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value)}
-                rows={3}
+                rows={4}
                 maxLength={2000}
                 placeholder="Share more details about living here: water schedule reliability, electricity backup, neighborhood safety, landlord support..."
-                className="w-full text-xs p-3.5 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 text-slate-800 placeholder-slate-400 resize-none"
+                className="form-input resize-none"
               />
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
                 <span>Authentic experiences help Nepali tenants find good homes</span>
                 <span>{reviewText.length} / 2000</span>
               </div>
             </div>
-
-            {/* Submit Actions */}
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-2 disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Publishing Review…</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Publish Verified Review</span>
-                  </>
-                )}
-              </button>
-            </div>
           </form>
         )}
-      </motion.div>
-    </div>
+    </ModernModal>
   );
 }

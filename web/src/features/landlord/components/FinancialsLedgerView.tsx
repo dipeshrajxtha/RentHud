@@ -9,7 +9,8 @@ import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   DollarSign, TrendingUp, Shield, AlertCircle, Building,
-  Clock, CreditCard, Banknote, Download, Sparkles, CheckCircle2,
+  Clock, CreditCard, Banknote, Download, CheckCircle2,
+  Wallet, Landmark, Smartphone, type LucideIcon,
 } from 'lucide-react';
 import { ShimmerButton, StatusPill, FilterTabs } from '@/components/ui';
 import type { StatusPillVariant } from '@/components/ui';
@@ -23,28 +24,28 @@ interface FinancialsLedgerViewProps {
 
 const GATEWAY_STATUS: {
   name: string;
-  logo: string;
+  icon: LucideIcon;
   status: string;
   description: string;
   variant: StatusPillVariant;
 }[] = [
   {
     name: 'eSewa Merchant',
-    logo: '💚',
+    icon: Wallet,
     status: 'Ready for Integration',
     description: 'Accept instant rent settlement via eSewa digital wallet & QR.',
     variant: 'success',
   },
   {
     name: 'Khalti Merchant',
-    logo: '💜',
+    icon: Smartphone,
     status: 'Ready for Integration',
     description: 'Direct Khalti checkout for tenant rent and security deposit collection.',
     variant: 'info',
   },
   {
     name: 'ConnectIPS (NCHL)',
-    logo: '🏦',
+    icon: Landmark,
     status: 'Bank Direct Clearing',
     description: 'National interbank direct account debits across all major Nepal commercial banks.',
     variant: 'warning',
@@ -77,32 +78,32 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
       value: `NPR ${metrics.grossMonthlyRent.toLocaleString()}`,
       sub: `${metrics.activeLeases.length} active tenancy lease(s)`,
       icon: TrendingUp,
-      color: 'text-emerald-600',
-      iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      color: 'text-blue-700',
+      iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
     },
     {
       label: 'Deposits in Escrow',
       value: `NPR ${metrics.totalDepositsHeld.toLocaleString()}`,
       sub: 'Statutory custody (§ 385)',
       icon: Shield,
-      color: 'text-blue-600',
-      iconBg: 'bg-blue-50 text-blue-600 border-blue-200',
+      color: 'text-blue-700',
+      iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
     },
     {
       label: 'Portfolio Occupancy',
       value: `${metrics.occupancyRate}%`,
       sub: `${metrics.occupiedUnits} / ${metrics.totalUnits} units rented`,
       icon: Building,
-      color: 'text-violet-600',
-      iconBg: 'bg-violet-50 text-violet-600 border-violet-200',
+      color: 'text-slate-700',
+      iconBg: 'bg-slate-100 text-slate-700 border-slate-200',
     },
     {
       label: 'Pending Activation',
       value: `${metrics.pendingSignLeases.length}`,
       sub: 'Contracts awaiting countersign',
       icon: Clock,
-      color: 'text-amber-600',
-      iconBg: 'bg-amber-50 text-amber-600 border-amber-200',
+      color: 'text-amber-700',
+      iconBg: 'bg-amber-50 text-amber-700 border-amber-200',
     },
   ];
 
@@ -116,7 +117,7 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
     return (
       <div className="space-y-4">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="h-28 rounded-2xl bg-white border border-slate-200 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-28 rounded-xl border border-slate-200 bg-white" />)}
         </div>
       </div>
     );
@@ -124,19 +125,22 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Editorial Financials Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-display">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-            Live Financial Treasury
+          <div className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Statutory Escrow &amp; Revenue</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-display">
-            Financials & Rent Ledger
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Financials and rent ledger
           </h1>
-          <p className="text-sm mt-1 text-slate-500">
-            Real-time rent roll aggregation and statutory escrow accounting for your properties.
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Real-time rent roll aggregation and Muluki Civil Code § 385 security deposit escrow accounting.
           </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 font-mono text-[11px] font-semibold text-[#0B1B2B] self-start sm:self-auto">
+          {metrics.activeLeases.length} Active Leases
         </div>
       </div>
 
@@ -155,9 +159,9 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 border ${c.iconBg}`}>
                 <Icon className="w-4 h-4" />
               </div>
-              <p className="text-xs font-semibold text-slate-500">{c.label}</p>
-              <p className="text-lg sm:text-xl font-bold text-slate-900 mt-1 font-display tracking-tight">{c.value}</p>
-              <p className="text-[11px] mt-1 text-slate-500">{c.sub}</p>
+              <p className="text-xs font-semibold text-slate-600">{c.label}</p>
+              <p className="mt-1 font-display text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{c.value}</p>
+              <p className="mt-1 text-[11px] text-slate-500">{c.sub}</p>
             </motion.div>
           );
         })}
@@ -177,7 +181,7 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
           {metrics.activeLeases.length === 0 ? (
             <div className="bg-white border border-dashed border-slate-300 rounded-2xl text-center py-16 px-6">
-              <DollarSign className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+              <DollarSign className="w-10 h-10 text-slate-500 mx-auto mb-3" />
               <p className="font-semibold text-base text-slate-800 font-display">
                 No active leases in the rent roll
               </p>
@@ -243,7 +247,7 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="space-y-4">
           {metrics.activeLeases.length === 0 ? (
             <div className="bg-white border border-dashed border-slate-300 rounded-2xl text-center py-16 px-6">
-              <Shield className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+              <Shield className="w-10 h-10 text-slate-500 mx-auto mb-3" />
               <p className="font-semibold text-base text-slate-800 font-display">
                 No security deposits recorded
               </p>
@@ -273,7 +277,7 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
                       <p className="text-sm font-bold text-blue-600 font-display">
                         NPR {lease.agreedDeposit.toLocaleString()}
                       </p>
-                      <p className="text-[10px] text-slate-400">Refundable on move-out</p>
+                      <p className="text-[11px] text-slate-500">Refundable on move-out</p>
                     </div>
                   </div>
                 ))}
@@ -313,10 +317,12 @@ export function FinancialsLedgerView({ properties, leases, loading }: Financials
               <div key={gw.name} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:border-slate-300 hover:shadow-md transition-all flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">{gw.logo}</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700">
+                      <gw.icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
                     <StatusPill variant={gw.variant} size="sm">{gw.status}</StatusPill>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 font-display">
+                  <h3 className="font-display text-sm font-bold text-slate-950">
                     {gw.name}
                   </h3>
                   <p className="text-xs mt-1.5 leading-relaxed text-slate-500">

@@ -1,26 +1,27 @@
 /**
- * RoleSelectionPage — Clean, Modern, User-Friendly Light Mode Onboarding
- * 
- * Features:
- *   - Clean Slate & White cards with accessible high-contrast typography
- *   - Interactive Tenant & Landlord role selector with clear visual affordances
- *   - Step-by-step preference questionnaire for tenants
- *   - Real-time save to tenantService and AuthContext
+ * RoleSelectionPage — Editorial Asymmetric Onboarding & Preference Studio
+ *
+ * Distinct asymmetric workspace architecture in strict light mode:
+ *   - Step 1: Asymmetric split Role Selection (Storytelling Preview Rail + Tactile Portal Selector)
+ *   - Step 2: Live Resident Feed Calibration Studio (Real-time Matching Brief + MCQ / City / Amenities)
+ *   - Step 3: Reviewed Dossier Summary & Workspace Launchpad
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import gsap from 'gsap';
 import { useAuth } from '@/features/auth/AuthContext';
 import { RentHubLogo } from '@/components/common/RentHubLogo';
 import { tenantService } from '@/features/tenant/tenant.service';
+import { SpotlightCard } from '@/components/ui';
+import { ActionPill, KineticText, WebGLDaylightMesh, LottieStatusBadge } from '@/components/creative';
 import type { TenantPreferences } from '@/types/tenant';
+import { Buildings, Key, Scales, ShieldCheck } from '@phosphor-icons/react';
 import {
   Home,
-  Building2,
   Check,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
   DollarSign,
   Calendar,
   Users,
@@ -31,37 +32,44 @@ import {
   Heart,
   Sun,
   AlertCircle,
+  MapPin,
 } from 'lucide-react';
 
 type RoleOption = 'tenant' | 'landlord';
 
 const ROLE_META = {
   tenant: {
-    label: 'Tenant',
-    subtitle: 'Looking for a verified home to rent',
-    description: 'Discover verified rental listings, submit digital applications, sign electronic leases, and pay rent online.',
-    icon: Home,
-    accentColor: '#2563eb',
-    badgeText: 'Renter Portal',
+    code: '01 / RESIDENT PORTAL',
+    label: 'Tenant Workspace',
+    subtitle: 'Verified homes & digital leases across Kathmandu Valley',
+    description:
+      'Explore PostGIS-indexed residences tailored to your budget, execute compulsory electronic leases under ETA 2063, settle rent digitally, and manage maintenance tickets.',
+    icon: Key,
+    badgeText: 'Renter Account',
+    visualTitle: 'Daylight Residency Discovery',
+    visualMeta: 'PostGIS Search · Compulsory E-Sign · eSewa / Khalti Ledger',
     perks: [
-      'Verified title-deed listings in Kathmandu Valley',
-      'Electronic digital lease agreements',
-      'eSewa / Khalti / ConnectIPS rent receipts',
-      'Direct maintenance ticketing & dispute resolution',
+      'Verified Lalpurja title-deed properties across Nepal',
+      'Four-step transparent lease execution & biometric vault',
+      'Instant NPR receipts & four-stage Facility SLA ticketing',
+      'Statutory dispute mediation under Muluki Civil Code § 398',
     ],
   },
   landlord: {
-    label: 'Landlord',
-    subtitle: 'Listing & managing rental properties',
-    description: 'Post buildings and individual units, screen tenant applications, issue digital leases, and collect rent.',
-    icon: Building2,
-    accentColor: '#059669',
-    badgeText: 'Owner Portal',
+    code: '02 / PORTFOLIO STEWARDSHIP',
+    label: 'Landlord Portfolio',
+    subtitle: 'Manage multi-unit buildings, KYC applicants & rent roll',
+    description:
+      'Publish residential properties with floorplans & geo-pins, screen applicant KYC dossiers, execute binding tenancy agreements, and track deposits in escrow.',
+    icon: Buildings,
+    badgeText: 'Owner Account',
+    visualTitle: 'Multi-Unit Asset Command',
+    visualMeta: 'Geo-Indexed Listings · Applicant KYC · Escrow Accounting',
     perks: [
-      'Multi-unit building listing management',
-      'Screen verified prospective tenants',
-      'Automated statutory lease agreements (§ 379)',
-      'Real-time rent roll ledger & escrow custody',
+      'Multi-unit inventory management with floor & photo controls',
+      'KYC-verified applicant screening before lease generation',
+      'Statutory agreements aligned with Muluki Civil Code § 379',
+      'Real-time occupancy yield & eSewa / ConnectIPS ledger',
     ],
   },
 } as const;
@@ -70,67 +78,101 @@ const MCQ_QUESTIONS = [
   {
     id: 'housingType' as const,
     title: 'What type of home are you looking for?',
-    subtitle: 'We will calibrate your search feed to match your preferred layout.',
+    subtitle: 'Calibrates your spatial discovery feed around your preferred building layout.',
     icon: Home,
     options: [
-      { id: 'apartment', label: 'Apartment / Flat', desc: 'Self-contained residential unit in an apartment building' },
-      { id: 'independent_house', label: 'Independent Floor', desc: 'Separate floor in a private residential house' },
-      { id: 'studio', label: 'Studio / 1-BHK', desc: 'Compact, cost-effective space for a solo professional' },
-      { id: 'shared', label: 'Co-Living / Shared', desc: 'Private bedroom with shared living & kitchen areas' },
+      { id: 'apartment', label: 'Apartment / Flat', desc: 'Self-contained residential unit in a managed building' },
+      { id: 'independent_house', label: 'Independent Floor', desc: 'Private floor inside a residential house' },
+      { id: 'studio', label: 'Studio / 1-BHK', desc: 'Efficient compact space for solo professionals' },
+      { id: 'shared', label: 'Co-Living / Shared', desc: 'Private bedroom with shared living commons' },
     ],
   },
   {
     id: 'budgetBracket' as const,
     title: 'What is your target monthly rent budget?',
-    subtitle: 'All listings are priced in Nepali Rupees (NPR). Security deposit is typically 1–2 months.',
+    subtitle: 'All rentals are quoted in NPR. Standard security deposits range 1–2 months.',
     icon: DollarSign,
     options: [
-      { id: 'economy', label: 'Under NPR 15,000 / mo', desc: 'Budget-conscious flats & studio spaces' },
-      { id: 'standard', label: 'NPR 15,000 – 30,000 / mo', desc: 'Popular range for 1–2 BHK modern flats' },
-      { id: 'mid', label: 'NPR 30,000 – 50,000 / mo', desc: 'Spacious 2–3 BHK in prime residential areas' },
-      { id: 'premium', label: 'NPR 50,000+ / mo', desc: 'Diplomatic & executive residences with full amenities' },
+      { id: 'economy', label: 'Under NPR 15,000 / mo', desc: 'Cost-effective flats & studio units' },
+      { id: 'standard', label: 'NPR 15,000 – 30,000 / mo', desc: 'Modern 1–2 BHK flats in primary corridors' },
+      { id: 'mid', label: 'NPR 30,000 – 50,000 / mo', desc: 'Spacious 2–3 BHK in prime neighborhoods' },
+      { id: 'premium', label: 'NPR 50,000+ / mo', desc: 'Full-amenity suites & diplomatic residences' },
     ],
   },
   {
     id: 'moveInTimeline' as const,
     title: 'When do you plan to move in?',
-    subtitle: 'Helps us prioritize units with immediate or upcoming availability.',
+    subtitle: 'Prioritizes residences available for immediate inspection and handover.',
     icon: Calendar,
     options: [
-      { id: 'immediate', label: 'Immediately (within 14 days)', desc: 'Ready to inspect and sign agreement now' },
-      { id: 'next_month', label: 'Next Month (within 30 days)', desc: 'Planning ahead for upcoming month turnover' },
-      { id: 'flexible', label: 'Flexible / Just Exploring', desc: 'Evaluating market options before committing' },
+      { id: 'immediate', label: 'Immediately (within 14 days)', desc: 'Ready to inspect & sign lease this month' },
+      { id: 'next_month', label: 'Next Month (within 30 days)', desc: 'Preparing for upcoming tenancy transition' },
+      { id: 'flexible', label: 'Flexible / Exploring Market', desc: 'Comparing fair rental benchmarks across neighborhoods' },
     ],
   },
   {
     id: 'householdSize' as const,
     title: 'Who will be residing in the home?',
-    subtitle: 'Landlords appreciate knowing household composition beforehand.',
+    subtitle: 'Helps landlords evaluate household fit cleanly during screening.',
     icon: Users,
     options: [
-      { id: 'solo', label: 'Just me (Individual)', desc: 'Working professional or university student' },
-      { id: 'couple', label: 'Couple (2 Persons)', desc: 'Partners or married couple' },
-      { id: 'family', label: 'Family with Children', desc: 'Multi-member family household' },
+      { id: 'solo', label: 'Just me (Individual)', desc: 'Working professional or university researcher' },
+      { id: 'couple', label: 'Couple (2 Persons)', desc: 'Partners or married household' },
+      { id: 'family', label: 'Family with Children', desc: 'Multi-member family home' },
       { id: 'roommates', label: 'Group of Roommates', desc: 'Colleagues or friends co-renting' },
     ],
   },
 ];
 
-const AMENITY_OPTIONS = [
-  { id: 'water', label: '24/7 Treated Water', icon: Droplet, desc: 'Deep boring or tanker filtration' },
-  { id: 'parking', label: 'Dedicated Parking', icon: Car, desc: 'Motorbike or covered car slot' },
-  { id: 'wifi', label: 'High-Speed Wi-Fi', icon: Wifi, desc: 'Fiber optic internet pre-installed' },
-  { id: 'backup', label: 'Backup Power', icon: Zap, desc: 'Solar inverter or generator support' },
-  { id: 'pet', label: 'Pet-Friendly', icon: Heart, desc: 'Pets officially allowed by landlord' },
-  { id: 'balcony', label: 'Balcony / Rooftop', icon: Sun, desc: 'Open outdoor ventilation' },
+const CITY_ZONES = [
+  { id: 'Kathmandu', label: 'Kathmandu', note: 'Lazimpat, Baneshwor, Baluwatar, Kalanki' },
+  { id: 'Lalitpur', label: 'Lalitpur', note: 'Sanepa, Jhamsikhel, Patan, Kupondole' },
+  { id: 'Bhaktapur', label: 'Bhaktapur', note: 'Suryabinayak, Thimi, Durbar Square' },
+  { id: 'All Valley', label: 'Any Valley City', note: 'Across Kathmandu, Lalitpur & Bhaktapur' },
 ];
+
+const AMENITY_OPTIONS = [
+  { id: 'water', label: '24/7 Treated Water', icon: Droplet, desc: 'Deep boring or filtered municipal reserve' },
+  { id: 'parking', label: 'Dedicated Parking', icon: Car, desc: 'Covered two-wheeler or car bay' },
+  { id: 'wifi', label: 'High-Speed Fiber', icon: Wifi, desc: 'Pre-installed Wi-Fi connectivity' },
+  { id: 'backup', label: 'Power Backup', icon: Zap, desc: 'Solar inverter or generator switchover' },
+  { id: 'pet', label: 'Pet-Friendly', icon: Heart, desc: 'Officially permitted in building rules' },
+  { id: 'balcony', label: 'Sunlit Balcony', icon: Sun, desc: 'Daylight terrace & cross ventilation' },
+];
+
+const PREFERENCE_LABELS: Record<string, Record<string, string>> = {
+  housingType: {
+    apartment: 'Apartment / flat',
+    independent_house: 'Independent floor',
+    studio: 'Studio / 1-BHK',
+    shared: 'Co-living / shared',
+  },
+  budgetBracket: {
+    economy: 'Under NPR 15,000 / mo',
+    standard: 'NPR 15,000 – 30,000 / mo',
+    mid: 'NPR 30,000 – 50,000 / mo',
+    premium: 'NPR 50,000+ / mo',
+  },
+  moveInTimeline: {
+    immediate: 'Within 14 days',
+    next_month: 'Within 30 days',
+    flexible: 'Flexible / exploring',
+  },
+  householdSize: {
+    solo: 'Individual',
+    couple: 'Couple',
+    family: 'Family',
+    roommates: 'Roommates',
+  },
+};
 
 export function RoleSelectionPage() {
   const { user, completeOnboarding, error, clearError, accessToken } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<RoleOption | null>(null);
+  const [selectedRole, setSelectedRole] = useState<RoleOption>('tenant');
   const [currentStep, setCurrentStep] = useState<'role' | 'mcq' | 'summary'>('role');
   const [mcqIndex, setMcqIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const cardsContainerRef = useRef<HTMLFieldSetElement>(null);
 
   const [preferences, setPreferences] = useState<TenantPreferences>({
     housingType: 'apartment',
@@ -141,19 +183,28 @@ export function RoleSelectionPage() {
     preferredCity: 'Kathmandu',
   });
 
-  const selectRole = useCallback((role: RoleOption) => {
-    clearError();
-    setSelectedRole(role);
-  }, [clearError]);
+  useEffect(() => {
+    if (currentStep !== 'role' || !cardsContainerRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.role-card-animate', {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.1,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+    }, cardsContainerRef);
+    return () => ctx.revert();
+  }, [currentStep]);
 
-  const handleRoleContinue = () => {
-    if (!selectedRole) return;
-    if (selectedRole === 'tenant') {
-      setCurrentStep('mcq');
-    } else {
-      void handleFinishOnboarding();
-    }
-  };
+  const selectRole = useCallback(
+    (role: RoleOption) => {
+      clearError();
+      setSelectedRole(role);
+    },
+    [clearError]
+  );
 
   const handleFinishOnboarding = async () => {
     if (!selectedRole || isSubmitting) return;
@@ -170,402 +221,601 @@ export function RoleSelectionPage() {
       }
       await completeOnboarding(selectedRole);
     } catch {
-      // Error managed in AuthContext
+      // Error surfaced via AuthContext
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const handleRoleContinue = () => {
+    if (selectedRole === 'tenant') {
+      setCurrentStep('mcq');
+    } else {
+      void handleFinishOnboarding();
+    }
+  };
+
   const toggleAmenity = (id: string) => {
-    setPreferences(prev => ({
+    setPreferences((prev) => ({
       ...prev,
       priorityAmenities: prev.priorityAmenities.includes(id)
-        ? prev.priorityAmenities.filter(a => a !== id)
+        ? prev.priorityAmenities.filter((a) => a !== id)
         : [...prev.priorityAmenities, id],
     }));
   };
 
-  const totalMCQSteps = MCQ_QUESTIONS.length + 1; // +1 for amenities step
-  const progressPercent = currentStep === 'mcq'
-    ? ((mcqIndex + 1) / totalMCQSteps) * 100
-    : currentStep === 'summary' ? 100 : 0;
+  const totalMCQSteps = MCQ_QUESTIONS.length + 1;
+  const progressPercent =
+    currentStep === 'mcq' ? ((mcqIndex + 1) / totalMCQSteps) * 100 : currentStep === 'summary' ? 100 : 0;
+
+  const activeMeta = ROLE_META[selectedRole];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-      {/* Top Header */}
-      <header className="w-full max-w-5xl mx-auto px-4 sm:px-8 pt-6 pb-4 flex items-center justify-between">
-        <RentHubLogo variant="original" size="md" />
+    <div className="relative min-h-screen flex flex-col justify-between bg-[#F8FAFC] text-[#0B1B2B]">
+      <WebGLDaylightMesh intensity={0.48} />
 
-        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-2xs">
-          {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.name}
-              className="w-7 h-7 rounded-full border border-blue-200"
-            />
-          ) : (
-            <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white">
-              {user?.name?.[0] ?? 'U'}
+      {/* Architectural Top Bar */}
+      <header className="relative z-10 w-full border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between px-4 py-3.5 sm:px-8 lg:px-10">
+          <div className="flex items-center gap-4">
+            <RentHubLogo variant="original" size="md" />
+            <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
+            <span className="hidden font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500 sm:inline-block">
+              Workspace Setup · Step {currentStep === 'role' ? '01' : currentStep === 'mcq' ? '02' : '03'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <LottieStatusBadge label="Account Ready" className="hidden sm:inline-flex" />
+            <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-xs">
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt={user.name} className="h-7 w-7 rounded-full border border-blue-200 object-cover" />
+              ) : (
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0B1B2B] font-heading text-xs font-bold text-white">
+                  {user?.name?.[0] ?? 'U'}
+                </div>
+              )}
+              <span className="font-heading text-xs font-semibold text-[#0B1B2B]">
+                {user?.name ?? 'RentHub Member'}
+              </span>
             </div>
-          )}
-          <span className="text-xs font-semibold text-slate-800 font-display">
-            {user?.name ?? 'My Account'}
-          </span>
+          </div>
         </div>
       </header>
 
-      {/* Progress Bar (Questionnaire only) */}
-      <AnimatePresence>
-        {currentStep !== 'role' && (
-          <div className="w-full max-w-3xl mx-auto px-4 sm:px-8 mb-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 font-display">
-                Renter Preference Setup
-              </span>
-              <span className="text-xs font-bold text-blue-600 font-display">
-                {currentStep === 'summary' ? 'Ready to launch' : `Step ${mcqIndex + 1} of ${totalMCQSteps}`}
-              </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-              <div
-                className="h-full bg-blue-600 rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Container */}
-      <main className="flex-1 flex flex-col justify-center w-full max-w-3xl mx-auto px-4 sm:px-8 py-6">
+      {/* Main Content Container */}
+      <main className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-1 flex-col justify-center px-4 py-8 sm:px-8 lg:px-10">
         <AnimatePresence mode="wait">
-          {/* STEP 1: ROLE SELECTION */}
+          {/* ── STEP 1: ASYMMETRIC SPLIT ROLE SELECTION ─────────────────────── */}
           {currentStep === 'role' && (
             <motion.div
               key="step-role"
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              className="space-y-8"
+              exit={{ opacity: 0, y: -12 }}
+              className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12"
             >
-              <div className="text-center max-w-2xl mx-auto">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700 mb-4 font-display">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  Account Verified via Google
+              {/* Left Editorial Storytelling Column */}
+              <div className="space-y-6 lg:col-span-5">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                    <Scales className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Onboarding · Role Architecture</span>
+                  </div>
+
+                  <KineticText
+                    as="h1"
+                    text="Choose how you inhabit or steward RentHub."
+                    className="font-serif text-3xl font-semibold leading-[1.08] tracking-[-0.025em] text-[#0B1B2B] sm:text-4xl lg:text-[2.65rem]"
+                  />
+
+                  <p className="text-sm leading-relaxed text-slate-600">
+                    Your selection configures your workspace navigation, KYC documentation requirements,
+                    and legal contract permissions under Nepal&apos;s Muluki Civil Code 2074.
+                  </p>
                 </div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 font-display">
-                  How will you use RentHub?
-                </h1>
-                <p className="mt-2 text-sm sm:text-base text-slate-600">
-                  Select your primary role. Each account is calibrated with tailored tools and workflows.
-                </p>
-              </div>
 
-              {/* Role Cards Grid */}
-              <div className="grid sm:grid-cols-2 gap-5">
-                {(['tenant', 'landlord'] as const).map(role => {
-                  const meta = ROLE_META[role];
-                  const isSelected = selectedRole === role;
-                  const Icon = meta.icon;
-
-                  return (
-                    <div
-                      key={role}
-                      onClick={() => selectRole(role)}
-                      className={`cursor-pointer rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 border-2 bg-white ${
-                        isSelected
-                          ? 'border-blue-600 shadow-lg shadow-blue-500/10 ring-4 ring-blue-50'
-                          : 'border-slate-200/90 hover:border-slate-300 shadow-xs'
-                      }`}
-                    >
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <div
-                            className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-xs ${
-                              role === 'tenant' ? 'bg-blue-600' : 'bg-emerald-600'
-                            }`}
-                          >
-                            <Icon className="w-6 h-6" />
-                          </div>
-
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full font-display uppercase tracking-wider ${
-                              role === 'tenant'
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}
-                          >
-                            {meta.badgeText}
-                          </span>
-                        </div>
-
-                        <div>
-                          <h3 className="text-xl font-bold text-slate-900 font-display">
-                            {meta.label}
-                          </h3>
-                          <p className="text-xs font-semibold text-blue-600 mt-0.5">
-                            {meta.subtitle}
-                          </p>
-                          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                            {meta.description}
-                          </p>
-                        </div>
+                {/* Daylight Visual Context Card updating with chosen role */}
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+                  <div className="relative">
+                    <img
+                      src="/images/login-hero.jpg"
+                      alt="Daylight interior architecture representing verified RentHub properties"
+                      className="aspect-[16/9] w-full object-cover"
+                    />
+                    <div className="border-t border-slate-200 bg-white px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#1565C0]">
+                          {activeMeta.badgeText} Selected
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-emerald-700 font-semibold">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                          ETA 2063 Audited
+                        </span>
                       </div>
-
-                      <div className="pt-5 mt-5 border-t border-slate-100 space-y-2">
-                        {meta.perks.map((perk, i) => (
-                          <div key={i} className="flex items-center gap-2 text-xs text-slate-600">
-                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 stroke-[3]" />
-                            <span>{perk}</span>
-                          </div>
-                        ))}
-                      </div>
+                      <p className="mt-1 font-serif text-base font-semibold text-[#0B1B2B]">
+                        {activeMeta.visualTitle}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                        {activeMeta.visualMeta}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
-
-              {error && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{error}</span>
+                  </div>
                 </div>
-              )}
 
-              {/* Action Button */}
-              <div className="flex justify-center pt-2">
-                <button
-                  type="button"
-                  disabled={!selectedRole || isSubmitting}
-                  onClick={handleRoleContinue}
-                  className="btn-primary btn-lg w-full sm:w-auto px-10 flex items-center justify-center gap-2 font-display text-sm"
-                >
+                <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-xs text-slate-600">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#1565C0]" weight="duotone" aria-hidden="true" />
                   <span>
-                    {selectedRole === 'tenant'
-                      ? 'Continue to Personalize Feed'
-                      : isSubmitting
-                      ? 'Launching Portal…'
-                      : 'Launch Landlord Portal'}
+                    All executed tenancy leases, KYC dossiers, and NPR settlement receipts retain permanent
+                    cryptographic continuity.
                   </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                </div>
               </div>
-            </motion.div>
-          )}
 
-          {/* STEP 2: MCQ PREFERENCE QUESTIONNAIRE */}
-          {currentStep === 'mcq' && (
-            <motion.div
-              key={`step-mcq-${mcqIndex}`}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/40 p-6 sm:p-9 space-y-6"
-            >
-              {/* Question 0-3: General MCQs */}
-              {mcqIndex < MCQ_QUESTIONS.length ? (
-                <>
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-slate-900 font-display tracking-tight">
-                      {MCQ_QUESTIONS[mcqIndex].title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                      {MCQ_QUESTIONS[mcqIndex].subtitle}
-                    </p>
-                  </div>
+              {/* Right Tactile Portal Selector Column */}
+              <div className="space-y-5 lg:col-span-7">
+                <fieldset ref={cardsContainerRef} className="space-y-4">
+                  <legend className="sr-only">Choose your primary RentHub workspace role</legend>
 
-                  <div className="grid sm:grid-cols-2 gap-3 pt-2">
-                    {MCQ_QUESTIONS[mcqIndex].options.map((opt) => {
-                      const questionId = MCQ_QUESTIONS[mcqIndex].id;
-                      const isChosen = preferences[questionId] === opt.id;
+                  {(['tenant', 'landlord'] as const).map((role) => {
+                    const meta = ROLE_META[role];
+                    const isSelected = selectedRole === role;
+                    const Icon = meta.icon;
 
-                      return (
-                        <div
-                          key={opt.id}
-                          onClick={() => {
-                            setPreferences((p) => ({ ...p, [questionId]: opt.id }));
-                          }}
-                          className={`p-4 rounded-2xl cursor-pointer transition-all border-2 ${
-                            isChosen
-                              ? 'border-blue-600 bg-blue-50/30'
-                              : 'border-slate-200 hover:border-slate-300 bg-white'
+                    return (
+                      <label
+                        key={role}
+                        className="role-card-animate block cursor-pointer rounded-2xl focus-within:ring-2 focus-within:ring-[#2196F3] focus-within:ring-offset-2"
+                      >
+                        <input
+                          type="radio"
+                          name="primary-role"
+                          value={role}
+                          checked={isSelected}
+                          onChange={() => selectRole(role)}
+                          className="sr-only"
+                        />
+
+                        <SpotlightCard
+                          className={`border-2 p-5 sm:p-6 transition-all duration-200 ${
+                            isSelected
+                              ? 'border-[#1565C0] bg-white shadow-[0_14px_34px_-16px_rgba(21,101,192,0.28)]'
+                              : 'border-slate-200 bg-white/90 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-sm text-slate-900 font-display">
-                              {opt.label}
-                            </span>
-                            <div
-                              className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                                isChosen ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-                              }`}
-                            >
-                              {isChosen && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="flex items-start gap-4">
+                              <div
+                                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                                  isSelected
+                                    ? 'bg-[#0B1B2B] text-white'
+                                    : 'border border-slate-200 bg-[#F8FAFC] text-[#0B1B2B]'
+                                }`}
+                              >
+                                <Icon className="h-6 w-6" weight="duotone" aria-hidden="true" />
+                              </div>
+
+                              <div className="space-y-1">
+                                <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                                  {meta.code}
+                                </span>
+                                <h2 className="font-serif text-xl font-semibold text-[#0B1B2B] sm:text-2xl">
+                                  {meta.label}
+                                </h2>
+                                <p className="font-heading text-xs font-semibold text-[#132d45]">
+                                  {meta.subtitle}
+                                </p>
+                                <p className="pt-1 text-xs leading-relaxed text-slate-600">
+                                  {meta.description}
+                                </p>
+                              </div>
                             </div>
+
+                            <span
+                              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                                isSelected
+                                  ? 'border-[#0B1B2B] bg-[#0B1B2B] text-white'
+                                  : 'border-slate-300 bg-white'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            </span>
                           </div>
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            {opt.desc}
-                          </p>
-                        </div>
-                      );
-                    })}
+
+                          <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                            {meta.perks.map((perk) => (
+                              <div key={perk} className="flex items-start gap-2 text-xs text-slate-600">
+                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1565C0]" aria-hidden="true" />
+                                <span>{perk}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </SpotlightCard>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+
+                {error && (
+                  <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{error}</span>
                   </div>
-                </>
-              ) : (
-                /* Question 4: Multi-select Amenities */
-                <>
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-slate-900 font-display tracking-tight">
-                      Which amenities are non-negotiable for you?
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                      Select all features that you require in your new home.
-                    </p>
+                )}
+
+                <div className="flex flex-col-reverse gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-xs text-slate-600">
+                    Selected workspace:{' '}
+                    <strong className="font-heading font-semibold text-[#0B1B2B]">
+                      {activeMeta.label}
+                    </strong>
+                    <span className="block text-[11px] text-slate-500">
+                      {selectedRole === 'tenant'
+                        ? 'Next: 5 quick questions to tailor your Kathmandu Valley feed.'
+                        : 'Enters landlord asset registry & identity KYC verification directly.'}
+                    </span>
                   </div>
 
-                  <div className="grid sm:grid-cols-2 gap-3 pt-2">
-                    {AMENITY_OPTIONS.map((amenity) => {
-                      const Icon = amenity.icon;
-                      const isChecked = preferences.priorityAmenities.includes(amenity.id);
-
-                      return (
-                        <div
-                          key={amenity.id}
-                          onClick={() => toggleAmenity(amenity.id)}
-                          className={`p-4 rounded-2xl cursor-pointer transition-all border-2 flex items-center gap-3.5 ${
-                            isChecked
-                              ? 'border-blue-600 bg-blue-50/30'
-                              : 'border-slate-200 hover:border-slate-300 bg-white'
-                          }`}
-                        >
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                              isChecked
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-slate-100 text-slate-500'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-slate-900 font-display truncate">
-                              {amenity.label}
-                            </p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              {amenity.desc}
-                            </p>
-                          </div>
-
-                          <div
-                            className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${
-                              isChecked ? 'border-blue-600 bg-blue-600' : 'border-slate-300'
-                            }`}
-                          >
-                            {isChecked && <Check className="w-3 h-3 text-white stroke-[3]" />}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-
-              {/* Navigation Bar */}
-              <div className="flex items-center justify-between pt-6 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (mcqIndex === 0) {
-                      setCurrentStep('role');
-                    } else {
-                      setMcqIndex((i) => i - 1);
-                    }
-                  }}
-                  className="btn-secondary btn-md flex items-center gap-2 font-display"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Back</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (mcqIndex < totalMCQSteps - 1) {
-                      setMcqIndex((i) => i + 1);
-                    } else {
-                      setCurrentStep('summary');
-                    }
-                  }}
-                  className="btn-primary btn-md flex items-center gap-2 font-display"
-                >
-                  <span>{mcqIndex < totalMCQSteps - 1 ? 'Next Step' : 'Review & Finish'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                  <ActionPill
+                    type="button"
+                    size="lg"
+                    variant="navy"
+                    disabled={isSubmitting}
+                    onClick={handleRoleContinue}
+                    className="w-full sm:w-auto px-7 shrink-0"
+                  >
+                    {selectedRole === 'tenant'
+                      ? 'Personalize Resident Feed'
+                      : isSubmitting
+                      ? 'Launching Portfolio…'
+                      : 'Launch Landlord Portfolio'}
+                  </ActionPill>
+                </div>
               </div>
             </motion.div>
           )}
 
-          {/* STEP 3: SUMMARY & CONFIRMATION */}
+          {/* ── STEP 2: LIVE RESIDENT CALIBRATION STUDIO ────────────────────── */}
+          {currentStep === 'mcq' && (
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+              {/* Left Sticky Live Profile Brief */}
+              <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card lg:sticky lg:top-8 lg:col-span-4 space-y-5">
+                <div className="space-y-1.5 border-b border-slate-100 pb-4">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                      Live Resident Brief
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#0B1B2B]">
+                      {mcqIndex + 1} / {totalMCQSteps}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-[#1565C0] transition-all duration-300 ease-out"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Preferred City Selector inside Live Brief */}
+                <div className="space-y-2">
+                  <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <MapPin className="h-3 w-3 text-[#1565C0]" aria-hidden="true" />
+                    Preferred Zone
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {CITY_ZONES.map((z) => {
+                      const activeZone = preferences.preferredCity === z.id;
+                      return (
+                        <button
+                          key={z.id}
+                          type="button"
+                          onClick={() => setPreferences((p) => ({ ...p, preferredCity: z.id }))}
+                          className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                            activeZone
+                              ? 'border-[#0B1B2B] bg-[#0B1B2B] text-white'
+                              : 'border-slate-200 bg-[#F8FAFC] text-[#132d45] hover:border-blue-300'
+                          }`}
+                        >
+                          {z.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 text-xs">
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-slate-500">Layout</dt>
+                    <dd className="font-semibold text-[#0B1B2B]">
+                      {PREFERENCE_LABELS.housingType[preferences.housingType]}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-slate-500">Budget</dt>
+                    <dd className="font-mono text-[11px] font-semibold text-[#1565C0]">
+                      {PREFERENCE_LABELS.budgetBracket[preferences.budgetBracket]}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-slate-500">Timeline</dt>
+                    <dd className="font-semibold text-[#0B1B2B]">
+                      {PREFERENCE_LABELS.moveInTimeline[preferences.moveInTimeline]}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-slate-500">Household</dt>
+                    <dd className="font-semibold text-[#0B1B2B]">
+                      {PREFERENCE_LABELS.householdSize[preferences.householdSize]}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-slate-500">Essentials</dt>
+                    <dd className="font-mono text-[11px] font-semibold text-[#0B1B2B]">
+                      {preferences.priorityAmenities.length} selected
+                    </dd>
+                  </div>
+                </dl>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep('summary')}
+                  className="w-full text-center font-mono text-[11px] font-semibold text-slate-500 underline-offset-4 hover:text-[#1565C0] hover:underline"
+                >
+                  Skip straight to review summary
+                </button>
+              </aside>
+
+              {/* Right Calibration Question Stage */}
+              <motion.div
+                key={`step-mcq-${mcqIndex}`}
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -16 }}
+                className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:col-span-8"
+              >
+                {mcqIndex < MCQ_QUESTIONS.length ? (
+                  <>
+                    <div className="space-y-1.5 border-b border-slate-100 pb-4">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                        Question 0{mcqIndex + 1} · Discovery Filter
+                      </span>
+                      <h2
+                        id={`question-${MCQ_QUESTIONS[mcqIndex].id}`}
+                        className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B]"
+                      >
+                        {MCQ_QUESTIONS[mcqIndex].title}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500">
+                        {MCQ_QUESTIONS[mcqIndex].subtitle}
+                      </p>
+                    </div>
+
+                    <div
+                      className="grid gap-3 sm:grid-cols-2"
+                      role="radiogroup"
+                      aria-labelledby={`question-${MCQ_QUESTIONS[mcqIndex].id}`}
+                    >
+                      {MCQ_QUESTIONS[mcqIndex].options.map((opt) => {
+                        const questionId = MCQ_QUESTIONS[mcqIndex].id;
+                        const isChosen = preferences[questionId] === opt.id;
+
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition-all focus-within:ring-2 focus-within:ring-[#2196F3] focus-within:ring-offset-2 ${
+                              isChosen
+                                ? 'border-[#1565C0] bg-blue-50/45 shadow-xs'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name={`question-${questionId}`}
+                              value={opt.id}
+                              checked={isChosen}
+                              onChange={() =>
+                                setPreferences((previous) => ({ ...previous, [questionId]: opt.id }))
+                              }
+                              className="sr-only"
+                            />
+                            <span
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                                isChosen ? 'border-[#1565C0] bg-[#1565C0]' : 'border-slate-300'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {isChosen && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block font-heading text-sm font-semibold text-[#0B1B2B]">
+                                {opt.label}
+                              </span>
+                              <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                                {opt.desc}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1.5 border-b border-slate-100 pb-4">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                        Question 05 · Utilities &amp; Lifestyle
+                      </span>
+                      <h2 id="amenities-heading" className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B]">
+                        Which amenities are non-negotiable for your daily routine?
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500">
+                        Matches listings equipped with your selected infrastructure.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2" role="group" aria-labelledby="amenities-heading">
+                      {AMENITY_OPTIONS.map((amenity) => {
+                        const Icon = amenity.icon;
+                        const isChecked = preferences.priorityAmenities.includes(amenity.id);
+
+                        return (
+                          <label
+                            key={amenity.id}
+                            className={`flex cursor-pointer items-center gap-3.5 rounded-xl border-2 p-4 transition-all focus-within:ring-2 focus-within:ring-[#2196F3] focus-within:ring-offset-2 ${
+                              isChecked
+                                ? 'border-[#1565C0] bg-blue-50/45 shadow-xs'
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleAmenity(amenity.id)}
+                              className="sr-only"
+                            />
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                                isChecked ? 'bg-[#0B1B2B] text-white' : 'bg-slate-100 text-slate-600'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
+
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-heading text-xs font-semibold text-[#0B1B2B]">
+                                {amenity.label}
+                              </span>
+                              <span className="block truncate text-[11px] text-slate-500">
+                                {amenity.desc}
+                              </span>
+                            </span>
+
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 ${
+                                isChecked ? 'border-[#1565C0] bg-[#1565C0]' : 'border-slate-300'
+                              }`}
+                              aria-hidden="true"
+                            >
+                              {isChecked && <Check className="h-3 w-3 stroke-[3] text-white" />}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                <div className="flex items-center justify-between border-t border-slate-100 pt-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mcqIndex === 0) setCurrentStep('role');
+                      else setMcqIndex((i) => i - 1);
+                    }}
+                    className="btn-secondary btn-md flex items-center gap-2 font-heading"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back</span>
+                  </button>
+
+                  <ActionPill
+                    type="button"
+                    variant="navy"
+                    size="md"
+                    onClick={() => {
+                      if (mcqIndex < totalMCQSteps - 1) setMcqIndex((i) => i + 1);
+                      else setCurrentStep('summary');
+                    }}
+                  >
+                    {mcqIndex < totalMCQSteps - 1 ? 'Next Step' : 'Review Brief'}
+                  </ActionPill>
+                </div>
+              </motion.div>
+            </div>
+          )}
+
+          {/* ── STEP 3: REVIEWED BRIEF & LAUNCHPAD ─────────────────────────── */}
           {currentStep === 'summary' && (
             <motion.div
               key="step-summary"
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.98 }}
-              className="bg-white rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/40 p-6 sm:p-9 space-y-6"
+              className="mx-auto w-full max-w-2xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-9"
             >
-              <div className="text-center space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
-                  <Check className="w-6 h-6 stroke-[3]" />
+              <div className="space-y-2 border-b border-slate-100 pb-5 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                  <Check className="h-6 w-6 stroke-[3]" />
                 </div>
-                <h2 className="text-2xl font-extrabold text-slate-900 font-display">
-                  Preferences Calibrated
+                <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                  Resident Brief Calibrated
+                </span>
+                <h2 className="font-serif text-2xl font-semibold text-[#0B1B2B] sm:text-3xl">
+                  Ready to enter your Tenant Workspace
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                  Your tenant profile has been personalized. We will highlight properties in Kathmandu Valley that best match your parameters.
+                <p className="mx-auto max-w-md text-xs text-slate-500 sm:text-sm">
+                  Your Spatial Discovery feed will prioritize listings matching these criteria. You can adjust preferences anytime from Settings.
                 </p>
               </div>
 
-              {/* Summary Breakdown */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 divide-y divide-slate-200 text-xs">
-                <div className="py-2.5 flex justify-between">
-                  <span className="text-slate-500">Target Layout:</span>
-                  <span className="font-bold text-slate-900 capitalize font-display">
-                    {preferences.housingType.replace('_', ' ')}
+              <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 text-xs">
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Preferred City</span>
+                  <span className="text-right font-semibold text-[#0B1B2B]">
+                    {preferences.preferredCity || 'Kathmandu'}
                   </span>
                 </div>
-                <div className="py-2.5 flex justify-between">
-                  <span className="text-slate-500">Rent Budget:</span>
-                  <span className="font-bold text-slate-900 capitalize font-display">
-                    {preferences.budgetBracket}
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Home Type</span>
+                  <span className="text-right font-semibold text-[#0B1B2B]">
+                    {PREFERENCE_LABELS.housingType[preferences.housingType]}
                   </span>
                 </div>
-                <div className="py-2.5 flex justify-between">
-                  <span className="text-slate-500">Timeline:</span>
-                  <span className="font-bold text-slate-900 capitalize font-display">
-                    {preferences.moveInTimeline}
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Monthly Budget</span>
+                  <span className="text-right font-mono font-semibold text-[#1565C0]">
+                    {PREFERENCE_LABELS.budgetBracket[preferences.budgetBracket]}
                   </span>
                 </div>
-                <div className="py-2.5 flex justify-between">
-                  <span className="text-slate-500">Household:</span>
-                  <span className="font-bold text-slate-900 capitalize font-display">
-                    {preferences.householdSize}
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Move-in Window</span>
+                  <span className="text-right font-semibold text-[#0B1B2B]">
+                    {PREFERENCE_LABELS.moveInTimeline[preferences.moveInTimeline]}
                   </span>
                 </div>
-                <div className="py-2.5 flex justify-between">
-                  <span className="text-slate-500">Priority Amenities:</span>
-                  <span className="font-bold text-slate-900 font-display">
-                    {preferences.priorityAmenities.length} selected
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Household</span>
+                  <span className="text-right font-semibold text-[#0B1B2B]">
+                    {PREFERENCE_LABELS.householdSize[preferences.householdSize]}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 py-3">
+                  <span className="text-slate-500">Priority Amenities</span>
+                  <span className="max-w-[60%] text-right font-semibold text-[#0B1B2B]">
+                    {preferences.priorityAmenities.length > 0
+                      ? preferences.priorityAmenities
+                          .map((id) => AMENITY_OPTIONS.find((option) => option.id === id)?.label ?? id)
+                          .join(', ')
+                      : 'None selected'}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
+              {error && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                 <button
                   type="button"
                   onClick={() => setCurrentStep('mcq')}
-                  className="btn-secondary btn-md flex-1 font-display"
+                  className="btn-secondary flex-1 justify-center font-heading"
                 >
                   Adjust Preferences
                 </button>
@@ -573,10 +823,10 @@ export function RoleSelectionPage() {
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleFinishOnboarding}
-                  className="btn-primary btn-md flex-1 flex items-center justify-center gap-2 font-display"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B1B2B] px-6 font-heading text-xs font-semibold text-white transition-colors hover:bg-[#132d45] disabled:opacity-50"
                 >
-                  <span>{isSubmitting ? 'Entering RentHub…' : 'Launch Dashboard'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>{isSubmitting ? 'Launching Portal…' : 'Enter Tenant Portal'}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </motion.div>
@@ -584,9 +834,8 @@ export function RoleSelectionPage() {
         </AnimatePresence>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full max-w-5xl mx-auto px-4 sm:px-8 py-5 text-center text-xs text-slate-400">
-        RentHub &bull; Digital Rental Contracts under Muluki Civil Code 2074 &bull; Kathmandu, Nepal
+      <footer className="relative z-10 w-full border-t border-slate-200/80 bg-white/90 py-4 text-center font-mono text-[11px] text-slate-500">
+        RentHub · Digital Tenancy Contracts under Muluki Civil Code 2074 · Kathmandu, Nepal
       </footer>
     </div>
   );

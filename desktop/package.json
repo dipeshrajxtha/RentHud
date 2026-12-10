@@ -1,0 +1,91 @@
+{
+  "name": "@renthub/desktop",
+  "version": "1.0.0",
+  "description": "RentHub Windows Desktop Application (Electron)",
+  "main": "src/main.cjs",
+  "private": true,
+  "author": "Dipeshraj Shrestha",
+  "license": "MIT",
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "stage": "node scripts/stage-bundle.mjs",
+    "start": "electron .",
+    "pack": "npm run icons && npm run stage && electron-builder --win --dir",
+    "dist:win": "npm run icons && npm run stage && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "np.edu.pcps.renthub.desktop",
+    "productName": "RentHub",
+    "copyright": "Copyright © 2026 Dipeshraj Shrestha — RentHub",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "package.json",
+      "!release/**",
+      "!build-resources/**",
+      "!scripts/**"
+    ],
+    "extraResources": [
+      {
+        "from": "build-resources/server",
+        "to": "server",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build-resources/web-dist",
+        "to": "web-dist",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RentHub",
+      "artifactName": "RentHub-Setup.exe",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "uninstallDisplayName": "RentHub",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "RentHub-Portable.exe"
+    }
+  }
+}

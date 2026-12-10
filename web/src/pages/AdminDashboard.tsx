@@ -12,8 +12,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { RentHubLogo } from '@/components/common/RentHubLogo';
 import {
-  BentoGrid,
-  BentoCard,
   StatusPill,
   ShimmerButton,
   FormInput,
@@ -104,62 +102,6 @@ async function adminFetch<T>(path: string, accessToken: string, options?: Reques
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error?.message || 'Request failed');
   return json.data as T;
-}
-
-/* ── Abstract background blobs (SVG) ── */
-function AbstractBackground() {
-  return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10" aria-hidden="true">
-      {/* Large soft gradient blob top-right */}
-      <svg
-        className="absolute -top-24 -right-32 w-[600px] h-[600px] opacity-[0.08]"
-        viewBox="0 0 600 600"
-        fill="none"
-      >
-        <circle cx="300" cy="300" r="300" fill="url(#blob1)" />
-        <defs>
-          <radialGradient id="blob1" cx="0.3" cy="0.3" r="0.7">
-            <stop offset="0%" stopColor="#818cf8" />
-            <stop offset="100%" stopColor="#c4b5fd" />
-          </radialGradient>
-        </defs>
-      </svg>
-
-      {/* Bottom-left decorative shape */}
-      <svg
-        className="absolute -bottom-20 -left-20 w-[500px] h-[500px] opacity-[0.06]"
-        viewBox="0 0 500 500"
-        fill="none"
-      >
-        <ellipse cx="250" cy="250" rx="250" ry="200" fill="url(#blob2)" />
-        <defs>
-          <radialGradient id="blob2" cx="0.5" cy="0.5" r="0.6">
-            <stop offset="0%" stopColor="#6366f1" />
-            <stop offset="100%" stopColor="#a78bfa" />
-          </radialGradient>
-        </defs>
-      </svg>
-
-      {/* Floating ring accent */}
-      <svg
-        className="absolute top-1/2 left-1/3 w-64 h-64 opacity-[0.04]"
-        viewBox="0 0 256 256"
-        fill="none"
-      >
-        <circle cx="128" cy="128" r="110" stroke="#818cf8" strokeWidth="36" />
-      </svg>
-
-      {/* Subtle grid pattern overlay */}
-      <div
-        className="absolute inset-0 opacity-[0.025]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(99,102,241,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.3) 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
-        }}
-      />
-    </div>
-  );
 }
 
 export function AdminDashboard() {
@@ -264,82 +206,78 @@ export function AdminDashboard() {
   /* ── Loading state ── */
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <AbstractBackground />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-4">
-          <div className="relative">
-            <span className="absolute inset-0 rounded-full bg-indigo-100 animate-ping" />
-            <span className="relative block w-10 h-10 rounded-full border-[3px] border-indigo-200 border-t-indigo-500 animate-spin" />
-          </div>
-          <span className="text-sm text-slate-500 font-medium tracking-wide">Loading Dashboard…</span>
+          <span className="block h-9 w-9 animate-spin rounded-full border-[3px] border-slate-200 border-t-blue-600" />
+          <span className="text-sm font-medium text-slate-500">Loading dashboard…</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 text-slate-800 flex flex-col font-sans selection:bg-indigo-200/60">
-      <AbstractBackground />
-
+    <div className="flex min-h-screen flex-col bg-slate-50 font-sans text-slate-800">
       {/* ── Top Header ── */}
-      <header className="sticky top-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-8 py-3 flex items-center justify-between shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
           <RentHubLogo variant="original" size="md" />
-          <div className="h-5 w-px bg-slate-200 hidden sm:block" />
-          <div className="hidden sm:flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-              Admin Console
+          <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+          <div className="hidden items-center gap-2.5 sm:flex">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+              Admin console
             </span>
-            <span className="text-[11px] text-slate-400 font-mono tracking-tight">Real-time</span>
+            <span className="font-mono text-[11px] tracking-tight text-slate-500">Live API</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={fetchAllData}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 border border-slate-200 hover:border-indigo-200 transition-all text-xs font-medium shadow-sm"
-            title="Refresh Data"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            aria-label="Refresh admin data"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span className="hidden md:inline">Refresh</span>
           </button>
 
-          <div className="h-5 w-px bg-slate-200" />
+          <div className="hidden h-5 w-px bg-slate-200 sm:block" />
 
-          <div className="flex items-center gap-2.5 pl-1">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center text-white text-xs font-bold shadow-md shadow-indigo-200/50">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold text-white">
               {(user?.name || 'A')[0].toUpperCase()}
             </div>
-            <div className="hidden lg:block text-left">
-              <span className="block text-xs font-semibold text-slate-700 truncate max-w-[130px]">
-                {user?.name || 'Platform Admin'}
+            <div className="hidden text-left lg:block">
+              <span className="block max-w-[130px] truncate text-xs font-semibold text-slate-900">
+                {user?.name || 'Platform admin'}
               </span>
-              <span className="text-[10px] text-indigo-500 font-mono">{user?.email}</span>
+              <span className="block max-w-[150px] truncate font-mono text-[11px] text-slate-500">
+                {user?.email}
+              </span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => signOut()}
-            className="p-2 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-500 border border-slate-200 hover:border-rose-200 transition-all ml-1 shadow-sm"
-            title="Sign Out"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            aria-label="Sign out of RentHub"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </header>
 
       {/* ── Main Body ── */}
-      <div className="flex-1 flex flex-col lg:flex-row">
+      <div className="flex flex-1 flex-col lg:flex-row">
         {/* Sidebar Navigation */}
-        <aside className="w-full lg:w-60 bg-white/60 backdrop-blur-md border-r border-slate-200/60 p-4 space-y-6 lg:min-h-[calc(100vh-57px)]">
-          <nav className="space-y-1">
-            <span className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <aside className="w-full border-b border-slate-200 bg-white p-3 lg:min-h-[calc(100vh-57px)] lg:w-60 lg:border-b-0 lg:border-r lg:p-4">
+          <nav aria-label="Admin sections" className="space-y-1">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
               Navigation
-            </span>
-            <div className="space-y-0.5 pt-2">
+            </p>
+            <div className="flex gap-1 overflow-x-auto pt-1.5 scrollbar-none lg:flex-col lg:gap-0.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -348,20 +286,28 @@ export function AdminDashboard() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:w-full ${
                       isActive
-                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-100 shadow-sm shadow-indigo-100/40'
-                        : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50 border border-transparent'
+                        ? 'border-blue-200 bg-blue-50 text-blue-800'
+                        : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-500' : 'text-slate-400'}`} />
+                    <span className="flex items-center gap-2.5">
+                      <Icon
+                        className={`h-4 w-4 ${isActive ? 'text-blue-700' : 'text-slate-500'}`}
+                        aria-hidden="true"
+                      />
                       <span>{item.label}</span>
-                    </div>
+                    </span>
                     {item.count !== null && item.count > 0 && (
-                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
-                        isActive ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-500'
-                      }`}>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                          isActive
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200'
+                        }`}
+                      >
                         {item.count}
                       </span>
                     )}
@@ -371,45 +317,52 @@ export function AdminDashboard() {
             </div>
           </nav>
 
-          {/* System Status */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-slate-200/80 space-y-2.5 text-xs shadow-sm">
+          {/* System status */}
+          <div className="mt-5 hidden space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs lg:block">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-600 flex items-center gap-1.5">
-                <Server className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                <Server className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 System
               </span>
-              <span className={`text-[10px] font-mono font-semibold ${loadError ? 'text-rose-500' : 'text-emerald-500'}`}>
+              <span
+                className={`font-mono text-[11px] font-semibold ${
+                  loadError ? 'text-rose-700' : 'text-emerald-700'
+                }`}
+              >
                 {loadError ? 'Error' : 'Healthy'}
               </span>
             </div>
-            <div className="space-y-1 text-[11px] text-slate-500 font-mono">
+            <div className="space-y-1 font-mono text-[11px] text-slate-500">
               <div className="flex justify-between">
                 <span>Database</span>
-                <span className="text-slate-600 font-semibold">{loadError ? 'Error' : 'Connected'}</span>
+                <span className="font-semibold text-slate-700">{loadError ? 'Error' : 'Connected'}</span>
               </div>
               <div className="flex justify-between">
                 <span>Records</span>
-                <span className="text-slate-600 font-semibold">{users.length} users</span>
+                <span className="font-semibold text-slate-700">{users.length} users</span>
               </div>
               <div className="flex justify-between">
                 <span>Source</span>
-                <span className="text-emerald-600 font-semibold">Live API</span>
+                <span className="font-semibold text-emerald-700">Live API</span>
               </div>
             </div>
           </div>
         </aside>
 
         {/* ── Content Area ── */}
-        <main className="flex-1 p-5 sm:p-8 overflow-y-auto max-h-[calc(100vh-57px)]">
+        <main className="max-h-[calc(100vh-57px)] flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           {/* Error Banner */}
           {loadError && (
-            <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 shadow-sm">
-              <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-              <div>
-                <span className="text-sm font-semibold text-rose-700 block">Data Load Error</span>
-                <span className="text-xs text-rose-500">{loadError}</span>
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4"
+            >
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold text-rose-900">Data load error</span>
+                <span className="text-xs leading-relaxed text-rose-700">{loadError}</span>
               </div>
-              <ShimmerButton size="sm" variant="primary" onClick={fetchAllData} className="ml-auto">
+              <ShimmerButton size="sm" variant="secondary" onClick={fetchAllData} className="ml-auto shrink-0">
                 Retry
               </ShimmerButton>
             </div>
@@ -418,136 +371,171 @@ export function AdminDashboard() {
           {/* ── VIEW 1: OVERVIEW ── */}
           {activeTab === 'overview' && stats && (
             <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-                  Platform Overview
-                </h1>
-                <p className="text-sm text-slate-500 mt-1">
-                  Real-time metrics from Kathmandu Valley rental platform.
-                </p>
+              <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
+                <div>
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+                    Platform Governance &amp; Audit
+                  </p>
+                  <h1 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+                    Platform oversight &amp; live telemetry
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    Live verification queues, arbitration dockets, and directory metrics across Nepal.
+                  </p>
+                </div>
+                <span className="self-start rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-[11px] font-semibold text-emerald-800 sm:self-auto">
+                  Live PostgreSQL Connected
+                </span>
               </div>
 
-              <BentoGrid className="grid-cols-1 md:grid-cols-3 gap-5">
-                {/* Total Users */}
-                <BentoCard
-                  colSpan={2}
-                  gradient
-                  icon={<Users className="w-5 h-5 text-indigo-500" />}
-                  badge={<StatusPill variant="success" size="sm" pulse>Live</StatusPill>}
-                  title="Platform Users"
-                  description="Registered tenants, landlords, and administrators."
-                  className="bg-white border-slate-200 text-slate-700 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="pt-2 flex items-baseline gap-4 flex-wrap">
-                    <span className="text-3xl sm:text-4xl font-extrabold text-slate-800 tracking-tight">
-                      {stats.users.total}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs md:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                      <Users className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <div className="flex gap-3 text-xs font-semibold">
-                      <span className="text-blue-600">{stats.users.tenants} Tenants</span>
-                      <span className="text-emerald-600">{stats.users.landlords} Landlords</span>
-                      <span className="text-violet-600">{stats.users.admins} Admins</span>
-                    </div>
+                    <StatusPill variant="success" size="sm">
+                      Live
+                    </StatusPill>
                   </div>
-                  <p className="text-[11px] text-slate-400 pt-1">
-                    {stats.users.active} active &bull; {stats.users.total - stats.users.active} suspended
+                  <h2 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Platform users
+                  </h2>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight text-slate-950">
+                    {stats.users.total}
                   </p>
-                </BentoCard>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
+                    <span className="text-blue-800">{stats.users.tenants} tenants</span>
+                    <span className="text-emerald-800">{stats.users.landlords} landlords</span>
+                    <span className="text-slate-700">{stats.users.admins} admins</span>
+                  </div>
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    {stats.users.active} active · {stats.users.total - stats.users.active} suspended
+                  </p>
+                </section>
 
-                {/* Open Disputes */}
-                <BentoCard
-                  gradient
-                  icon={<Scale className="w-5 h-5 text-rose-500" />}
-                  badge={stats.disputes.open > 0 ? <StatusPill variant="danger" size="sm">Action Needed</StatusPill> : <StatusPill variant="success" size="sm">Clear</StatusPill>}
-                  title="Dispute Court"
-                  description="Tenancy disputes pending resolution."
-                  className="bg-white border-slate-200 text-slate-700 shadow-sm hover:shadow-md transition-shadow"
+                <button
+                  type="button"
                   onClick={() => setActiveTab('disputes')}
+                  className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                 >
-                  <div className="pt-2 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-rose-500">
-                      {stats.disputes.open}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
+                      <Scale className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <span className="text-xs text-slate-400">of {stats.disputes.total} total</span>
+                    {stats.disputes.open > 0 ? (
+                      <StatusPill variant="danger" size="sm">
+                        Action needed
+                      </StatusPill>
+                    ) : (
+                      <StatusPill variant="success" size="sm">
+                        Clear
+                      </StatusPill>
+                    )}
                   </div>
-                </BentoCard>
+                  <h2 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Open disputes
+                  </h2>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight text-slate-950">
+                    {stats.disputes.open}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">of {stats.disputes.total} total</p>
+                </button>
 
-                {/* Active Tenancies */}
-                <BentoCard
-                  icon={<Building className="w-5 h-5 text-blue-500" />}
-                  title="Active Tenancies"
-                  description="Currently active lease agreements."
-                  className="bg-white border-slate-200 text-slate-700 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="pt-2">
-                    <span className="text-3xl font-extrabold text-slate-800">
-                      {stats.tenancies.active}
-                    </span>
-                    <span className="text-xs text-blue-500 ml-2 font-medium">of {stats.tenancies.total} total</span>
-                  </div>
-                </BentoCard>
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                    <Building className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Active tenancies
+                  </h2>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight text-slate-950">
+                    {stats.tenancies.active}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">of {stats.tenancies.total} total</p>
+                </section>
 
-                {/* Verifications */}
-                <BentoCard
-                  icon={<FileCheck2 className="w-5 h-5 text-amber-500" />}
-                  badge={pendingVerifications.length > 0 ? <StatusPill variant="warning" size="sm">{pendingVerifications.length} Pending</StatusPill> : null}
-                  title="Verification Queue"
-                  description="KYC and property ownership verifications."
-                  className="bg-white border-slate-200 text-slate-700 shadow-sm hover:shadow-md transition-shadow"
+                <button
+                  type="button"
                   onClick={() => setActiveTab('kyc')}
+                  className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                 >
-                  <div className="pt-2 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-amber-500">
-                      {pendingVerifications.length}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+                      <FileCheck2 className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <span className="text-xs text-slate-400">awaiting review</span>
+                    {pendingVerifications.length > 0 && (
+                      <StatusPill variant="warning" size="sm">
+                        {pendingVerifications.length} pending
+                      </StatusPill>
+                    )}
                   </div>
-                </BentoCard>
+                  <h2 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Verification queue
+                  </h2>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight text-slate-950">
+                    {pendingVerifications.length}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">awaiting review</p>
+                </button>
 
-                {/* Properties + Maintenance */}
-                <BentoCard
-                  icon={<Activity className="w-5 h-5 text-violet-500" />}
-                  title="Properties & Maintenance"
-                  description="Platform asset and maintenance overview."
-                  className="bg-white border-slate-200 text-slate-700 shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="pt-2 space-y-1.5">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-slate-800">{stats.properties.total}</span>
-                      <span className="text-xs text-slate-400">properties</span>
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-orange-500">{stats.maintenance.open}</span>
-                      <span className="text-xs text-slate-400">open maintenance tickets</span>
-                    </div>
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                    <Activity className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Properties and maintenance
+                  </h2>
+                  <div className="mt-2 space-y-1.5 text-sm">
+                    <p className="flex items-baseline gap-2">
+                      <span className="font-display text-2xl font-bold tabular-nums text-slate-950">
+                        {stats.properties.total}
+                      </span>
+                      <span className="text-xs text-slate-500">properties</span>
+                    </p>
+                    <p className="flex items-baseline gap-2">
+                      <span className="font-display text-2xl font-bold tabular-nums text-amber-800">
+                        {stats.maintenance.open}
+                      </span>
+                      <span className="text-xs text-slate-500">open maintenance tickets</span>
+                    </p>
                   </div>
-                </BentoCard>
-              </BentoGrid>
+                </section>
+              </div>
             </div>
           )}
 
           {/* ── VIEW 2: USER DIRECTORY ── */}
           {activeTab === 'users' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-                    User Directory
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700">
+                    Administration
+                  </p>
+                  <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+                    User directory
                   </h1>
-                  <p className="text-sm text-slate-500 mt-0.5">
-                    {users.length} registered users — live data from database.
+                  <p className="mt-1 text-sm text-slate-600">
+                    {users.length} registered users, loaded from the live database.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                <div
+                  role="group"
+                  aria-label="Filter users by role"
+                  className="flex items-center gap-1 self-start rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs sm:self-auto"
+                >
                   {(['all', 'tenant', 'landlord', 'admin'] as const).map((r) => (
                     <button
                       key={r}
                       type="button"
                       onClick={() => setSelectedRoleFilter(r)}
-                      className={`px-3 py-1.5 rounded-lg capitalize font-medium transition-all ${
+                      aria-pressed={selectedRoleFilter === r}
+                      className={`min-h-8 rounded-md px-3 py-1.5 capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                         selectedRoleFilter === r
-                          ? 'bg-indigo-500 text-white font-semibold shadow-sm shadow-indigo-200'
-                          : 'text-slate-500 hover:text-slate-700 hover:bg-white'
+                          ? 'bg-white font-semibold text-slate-900 shadow-xs'
+                          : 'font-medium text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {r}
@@ -558,49 +546,50 @@ export function AdminDashboard() {
 
               <div className="max-w-md">
                 <FormInput
-                  placeholder="Search user by name or email..."
+                  label="Search users"
+                  placeholder="Search by name or email"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  leftIcon={<Search className="w-4 h-4 text-slate-400" />}
+                  leftIcon={<Search className="w-4 h-4 text-slate-500" />}
                 />
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-100 bg-slate-50/80 text-slate-500 font-mono text-[11px] uppercase tracking-wider">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
-                      <th className="px-5 py-3.5">User Details</th>
-                      <th className="px-5 py-3.5">Roles</th>
-                      <th className="px-5 py-3.5">Verification</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th scope="col" className="px-5 py-3">User</th>
+                      <th scope="col" className="px-5 py-3">Roles</th>
+                      <th scope="col" className="px-5 py-3">Verification</th>
+                      <th scope="col" className="px-5 py-3">Status</th>
+                      <th scope="col" className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-600">
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
-                          No users found matching your criteria.
+                        <td colSpan={5} className="px-5 py-10 text-center text-slate-500">
+                          No users match this search or role filter.
                         </td>
                       </tr>
                     ) : (
                       filteredUsers.map((u) => (
-                        <tr key={u.id} className="hover:bg-indigo-50/30 transition-colors">
+                        <tr key={u.id} className="transition-colors hover:bg-slate-50">
                           <td className="px-5 py-4">
-                            <div className="font-semibold text-slate-800">{u.name}</div>
-                            <div className="text-[11px] text-slate-400 font-mono">{u.email}</div>
+                            <div className="font-semibold text-slate-900">{u.name}</div>
+                            <div className="font-mono text-[11px] text-slate-500">{u.email}</div>
                           </td>
                           <td className="px-5 py-4">
-                            <div className="flex gap-1.5">
+                            <div className="flex flex-wrap gap-1.5">
                               {u.roles.map((r) => (
                                 <span
                                   key={r}
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                  className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase ${
                                     r === 'admin'
-                                      ? 'bg-violet-100 text-violet-700 border border-violet-200'
+                                      ? 'border-slate-300 bg-slate-100 text-slate-800'
                                       : r === 'landlord'
-                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                      : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                      : 'border-blue-200 bg-blue-50 text-blue-800'
                                   }`}
                                 >
                                   {r}
@@ -610,12 +599,12 @@ export function AdminDashboard() {
                           </td>
                           <td className="px-5 py-4">
                             {u.verified ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                              <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Verified
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-slate-400">
-                                <Clock className="w-3.5 h-3.5" /> Unverified
+                              <span className="inline-flex items-center gap-1 text-slate-500">
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Unverified
                               </span>
                             )}
                           </td>
@@ -631,10 +620,10 @@ export function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleUserStatus(u.id)}
-                              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-all shadow-sm ${
+                              className={`min-h-8 rounded-md border px-3 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                                 u.status === 'active'
-                                  ? 'bg-rose-50 text-rose-600 border-rose-200 hover:bg-rose-100'
-                                  : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                               }`}
                             >
                               {u.status === 'active' ? 'Suspend' : 'Activate'}
@@ -654,6 +643,9 @@ export function AdminDashboard() {
             <AdminKycReviewView
               accessToken={accessToken!}
               onKycCountChange={setPendingKycCount}
+              onKycReviewed={() => {
+                void fetchAllData();
+              }}
             />
           )}
 
@@ -661,41 +653,55 @@ export function AdminDashboard() {
           {activeTab === 'disputes' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-                  Dispute Arbitration
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700">
+                  Administration
+                </p>
+                <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+                  Dispute arbitration
                 </h1>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {disputes.length} total disputes — {disputes.filter(d => d.status !== 'RESOLVED_MUTUAL' && d.status !== 'RESOLVED_ARBITRATED').length} active.
+                <p className="mt-1 text-sm text-slate-600">
+                  {disputes.length} total disputes ·{' '}
+                  {
+                    disputes.filter(
+                      (d) => d.status !== 'RESOLVED_MUTUAL' && d.status !== 'RESOLVED_ARBITRATED'
+                    ).length
+                  }{' '}
+                  open.
                 </p>
               </div>
 
               {disputes.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl border border-slate-200 bg-white shadow-sm">
-                  <Scale className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                  <p className="text-sm text-slate-400">No disputes filed yet.</p>
+                <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-xs">
+                  <Scale className="mx-auto mb-3 h-9 w-9 text-slate-500" aria-hidden="true" />
+                  <p className="text-sm text-slate-600">No disputes have been filed yet.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {disputes.map((d) => (
-                    <div
+                    <article
                       key={d.id}
-                      className="p-5 rounded-2xl border border-slate-200 bg-white space-y-3.5 shadow-sm hover:shadow-md transition-shadow"
+                      className="space-y-3.5 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-mono text-rose-500 font-bold uppercase tracking-wide">
-                            {d.category} &bull; {d.property_title}
+                      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                        <div className="min-w-0">
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            {d.category} · {d.property_title}
                           </span>
-                          <h3 className="text-sm font-bold text-slate-800 mt-0.5">
-                            {d.tenant_name} (Tenant) <span className="text-slate-400 font-normal">vs</span> {d.landlord_name} (Landlord)
-                          </h3>
+                          <h2 className="mt-1 text-sm font-semibold text-slate-900">
+                            {d.tenant_name} <span className="font-normal text-slate-500">vs</span>{' '}
+                            {d.landlord_name}
+                          </h2>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-sm font-mono font-bold text-emerald-600">
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span className="font-mono text-sm font-semibold tabular-nums text-slate-900">
                             NPR {Number(d.claim_amount).toLocaleString()}
                           </span>
                           <StatusPill
-                            variant={d.status === 'RESOLVED_ARBITRATED' || d.status === 'RESOLVED_MUTUAL' ? 'success' : 'danger'}
+                            variant={
+                              d.status === 'RESOLVED_ARBITRATED' || d.status === 'RESOLVED_MUTUAL'
+                                ? 'success'
+                                : 'warning'
+                            }
                             size="sm"
                           >
                             {d.status}
@@ -703,31 +709,31 @@ export function AdminDashboard() {
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed">
-                        <span className="font-semibold text-slate-500 block mb-0.5">Grounds:</span>
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+                        <span className="mb-0.5 block font-semibold text-slate-600">Grounds</span>
                         {d.grounds}
                       </p>
 
                       {d.resolution_summary && (
-                        <p className="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-emerald-200 leading-relaxed">
-                          <span className="font-semibold block mb-0.5">Resolution:</span>
+                        <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+                          <span className="mb-0.5 block font-semibold">Resolution</span>
                           {d.resolution_summary}
                         </p>
                       )}
 
                       {d.status !== 'RESOLVED_ARBITRATED' && d.status !== 'RESOLVED_MUTUAL' && (
-                        <div className="flex justify-end pt-2">
+                        <div className="flex justify-end pt-1">
                           <ShimmerButton
                             size="sm"
                             variant="primary"
                             onClick={() => setSelectedDispute(d)}
                             leftIcon={<Scale className="w-3.5 h-3.5" />}
                           >
-                            Issue Arbitration
+                            Issue arbitration
                           </ShimmerButton>
                         </div>
                       )}
-                    </div>
+                    </article>
                   ))}
                 </div>
               )}
@@ -738,62 +744,70 @@ export function AdminDashboard() {
           {activeTab === 'escrow' && stats && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-                  Financial Overview
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-700">
+                  Administration
+                </p>
+                <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+                  Financial overview
                 </h1>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  Real-time payment data from the platform.
+                <p className="mt-1 text-sm text-slate-600">
+                  Live payment data from across the platform.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm hover:shadow-md transition-shadow">
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                    Rent Collected
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <TrendingUp className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                    Rent collected
                   </span>
-                  <div className="text-2xl font-bold text-emerald-600">
+                  <div className="font-display text-2xl font-bold tabular-nums text-slate-950">
                     NPR {stats.payments.totalPaid.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-slate-400">Successfully processed payments</p>
+                  <p className="text-[11px] text-slate-500">Successfully processed payments</p>
                 </div>
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm hover:shadow-md transition-shadow">
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    Pending Payments
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <Clock className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                    Pending payments
                   </span>
-                  <div className="text-2xl font-bold text-amber-600">
+                  <div className="font-display text-2xl font-bold tabular-nums text-slate-950">
                     NPR {stats.payments.totalPending.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-slate-400">Awaiting tenant action</p>
+                  <p className="text-[11px] text-slate-500">Awaiting tenant action</p>
                 </div>
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm hover:shadow-md transition-shadow">
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                    Overdue Amount
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <AlertTriangle className="h-3.5 w-3.5 text-rose-700" aria-hidden="true" />
+                    Overdue amount
                   </span>
-                  <div className="text-2xl font-bold text-rose-500">
+                  <div className="font-display text-2xl font-bold tabular-nums text-slate-950">
                     NPR {stats.payments.totalOverdue.toLocaleString()}
                   </div>
-                  <p className="text-[11px] text-slate-400">Past due — requires follow-up</p>
+                  <p className="text-[11px] text-slate-500">Past due and requiring follow-up</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm hover:shadow-md transition-shadow">
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                    <Building className="w-3.5 h-3.5 text-indigo-500" />
-                    Properties Registered
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <Building className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                    Properties registered
                   </span>
-                  <div className="text-2xl font-bold text-indigo-600">{stats.properties.total}</div>
+                  <div className="font-display text-2xl font-bold tabular-nums text-slate-950">
+                    {stats.properties.total}
+                  </div>
                 </div>
-                <div className="p-5 rounded-2xl border border-slate-200 bg-white space-y-2 shadow-sm hover:shadow-md transition-shadow">
-                  <span className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-orange-500" />
-                    Maintenance Tickets
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <Activity className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                    Maintenance tickets
                   </span>
-                  <div className="text-2xl font-bold text-orange-500">
-                    {stats.maintenance.open} <span className="text-sm text-slate-400 font-normal">open</span> / {stats.maintenance.total} <span className="text-sm text-slate-400 font-normal">total</span>
+                  <div className="font-display text-2xl font-bold tabular-nums text-slate-950">
+                    {stats.maintenance.open}{' '}
+                    <span className="text-sm font-normal text-slate-500">open</span> /{' '}
+                    {stats.maintenance.total}{' '}
+                    <span className="text-sm font-normal text-slate-500">total</span>
                   </div>
                 </div>
               </div>
@@ -806,7 +820,7 @@ export function AdminDashboard() {
       <ModernModal
         isOpen={Boolean(selectedDispute)}
         onClose={() => setSelectedDispute(null)}
-        title="Issue Binding Arbitration"
+        title="Issue binding arbitration"
         subtitle={`${selectedDispute?.tenant_name} vs ${selectedDispute?.landlord_name} — ${selectedDispute?.property_title}`}
         footer={
           <>
@@ -814,50 +828,57 @@ export function AdminDashboard() {
               Cancel
             </ShimmerButton>
             <ShimmerButton size="md" variant="primary" onClick={handleResolveDispute}>
-              Execute Arbitration
+              Record decision
             </ShimmerButton>
           </>
         }
       >
         <div className="space-y-4 text-xs text-slate-800">
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-            <span className="font-semibold text-slate-700">Claim Summary:</span>
-            <p className="text-slate-600">{selectedDispute?.grounds}</p>
-            <div className="font-bold text-slate-900 pt-1">
-              Claim Amount: NPR {Number(selectedDispute?.claim_amount ?? 0).toLocaleString()}
+          <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <span className="font-semibold text-slate-700">Claim summary</span>
+            <p className="leading-relaxed text-slate-600">{selectedDispute?.grounds}</p>
+            <div className="pt-1 font-semibold tabular-nums text-slate-900">
+              Claim amount: NPR {Number(selectedDispute?.claim_amount ?? 0).toLocaleString()}
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="font-semibold text-slate-700 block">
-              Arbitration Verdict
-            </label>
-            <div className="grid grid-cols-3 gap-2">
+          <fieldset className="space-y-2">
+            <legend className="block font-semibold text-slate-700">Arbitration verdict</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
               {[
-                { id: 'tenant' as const, label: 'Full Refund to Tenant' },
-                { id: 'landlord' as const, label: 'Release to Landlord' },
-                { id: 'split' as const, label: '50/50 Equitable Split' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setArbitrationDecision(opt.id)}
-                  className={`p-2.5 rounded-xl border text-xs font-semibold text-center transition-all ${
-                    arbitrationDecision === opt.id
-                      ? 'bg-indigo-50 text-indigo-700 border-indigo-300 ring-2 ring-indigo-500/20'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+                { id: 'tenant' as const, label: 'Refund to tenant' },
+                { id: 'landlord' as const, label: 'Release to landlord' },
+                { id: 'split' as const, label: '50/50 split' },
+              ].map((opt) => {
+                const isSelected = arbitrationDecision === opt.id;
+                return (
+                  <label
+                    key={opt.id}
+                    className={`flex cursor-pointer items-center justify-center rounded-lg border p-3 text-center text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
+                      isSelected
+                        ? 'border-blue-300 bg-blue-50 text-blue-900'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="arbitration-decision"
+                      value={opt.id}
+                      checked={isSelected}
+                      onChange={() => setArbitrationDecision(opt.id)}
+                      className="sr-only"
+                    />
+                    {opt.label}
+                  </label>
+                );
+              })}
             </div>
-          </div>
+          </fieldset>
 
           <FormTextarea
-            label="Notes & Rationale"
+            label="Notes and rationale"
             rows={3}
-            placeholder="Cite evidence or inspection reports..."
+            placeholder="Cite evidence or inspection reports"
             value={arbitrationNotes}
             onChange={(e) => setArbitrationNotes(e.target.value)}
           />

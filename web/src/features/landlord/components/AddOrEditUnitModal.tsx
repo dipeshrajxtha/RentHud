@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
-import { X, Check, Building, Hash, Bed, Bath, Maximize2, DollarSign, Shield } from 'lucide-react';
-import { FormInput, FormSelect, ShimmerButton } from '@/components/ui';
+import { Check, Building, Hash, Bed, Bath, Maximize2, DollarSign, Shield } from 'lucide-react';
+import { FormInput, FormSelect, ShimmerButton, ModernModal } from '@/components/ui';
 import type {
   LandlordProperty,
   LandlordUnit,
@@ -62,32 +61,37 @@ export function AddOrEditUnitModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
-      >
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              {isEditing ? `Edit Unit: ${unit?.unitIdentifier}` : 'Add Rentable Unit'}
-            </h2>
-            <p className="text-xs text-slate-500">Property: {property.title}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-          >
-            <X className="w-5 h-5" />
+    <ModernModal
+      isOpen
+      onClose={onClose}
+      maxWidth="lg"
+      title={
+        <span className="font-display text-lg font-bold text-slate-950">
+          {isEditing ? `Edit unit ${unit?.unitIdentifier}` : 'Add rentable unit'}
+        </span>
+      }
+      subtitle={`Property: ${property.title}`}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn-secondary justify-center">
+            Cancel
           </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+          <ShimmerButton
+            type="submit"
+            form="unit-form"
+            size="md"
+            variant="primary"
+            isLoading={isSubmitting}
+            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+          >
+            {isEditing ? 'Save unit' : 'Create unit'}
+          </ShimmerButton>
+        </>
+      }
+    >
+        <form id="unit-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-800">
               {errorMsg}
             </div>
           )}
@@ -99,7 +103,7 @@ export function AddOrEditUnitModal({
               value={unitIdentifier}
               onChange={(e) => setUnitIdentifier(e.target.value)}
               placeholder="e.g. Unit 101"
-              leftIcon={<Building className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Building className="w-4 h-4 text-slate-500" />}
             />
             <FormInput
               label="Floor Level"
@@ -108,7 +112,7 @@ export function AddOrEditUnitModal({
               max="50"
               value={floorNumber}
               onChange={(e) => setFloorNumber(parseInt(e.target.value) || 1)}
-              leftIcon={<Hash className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Hash className="w-4 h-4 text-slate-500" />}
             />
           </div>
 
@@ -120,7 +124,7 @@ export function AddOrEditUnitModal({
               max="10"
               value={bedrooms}
               onChange={(e) => setBedrooms(parseInt(e.target.value) || 1)}
-              leftIcon={<Bed className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Bed className="w-4 h-4 text-slate-500" />}
             />
             <FormInput
               label="Bathrooms"
@@ -129,7 +133,7 @@ export function AddOrEditUnitModal({
               max="10"
               value={bathrooms}
               onChange={(e) => setBathrooms(parseInt(e.target.value) || 1)}
-              leftIcon={<Bath className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Bath className="w-4 h-4 text-slate-500" />}
             />
             <FormInput
               label="Area (sqft)"
@@ -137,7 +141,7 @@ export function AddOrEditUnitModal({
               min="100"
               value={areaSqft}
               onChange={(e) => setAreaSqft(parseInt(e.target.value) || '')}
-              leftIcon={<Maximize2 className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Maximize2 className="w-4 h-4 text-slate-500" />}
             />
           </div>
 
@@ -150,7 +154,7 @@ export function AddOrEditUnitModal({
               step="500"
               value={monthlyRent}
               onChange={(e) => setMonthlyRent(parseInt(e.target.value) || 0)}
-              leftIcon={<DollarSign className="w-4 h-4 text-slate-400" />}
+              leftIcon={<DollarSign className="w-4 h-4 text-slate-500" />}
             />
             <FormInput
               label="Security Deposit (NPR)"
@@ -159,7 +163,7 @@ export function AddOrEditUnitModal({
               step="500"
               value={securityDeposit}
               onChange={(e) => setSecurityDeposit(parseInt(e.target.value) || 0)}
-              leftIcon={<Shield className="w-4 h-4 text-slate-400" />}
+              leftIcon={<Shield className="w-4 h-4 text-slate-500" />}
             />
           </div>
 
@@ -177,26 +181,7 @@ export function AddOrEditUnitModal({
             ]}
           />
 
-          <div className="pt-2 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold"
-            >
-              Cancel
-            </button>
-            <ShimmerButton
-              type="submit"
-              size="md"
-              variant="primary"
-              isLoading={isSubmitting}
-              leftIcon={<Check className="w-4 h-4" />}
-            >
-              {isEditing ? 'Save Unit' : 'Create Unit'}
-            </ShimmerButton>
-          </div>
         </form>
-      </motion.div>
-    </div>
+    </ModernModal>
   );
 }

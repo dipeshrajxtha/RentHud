@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, X, Bot } from 'lucide-react';
+import { MessageCircle, X, Bot } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { chatbotClientService } from '../chatbot.service';
 import type { ChatbotMessage, ChatbotMode, MaintenanceDraft } from '../chatbot.types';
@@ -199,7 +199,8 @@ export function ChatbotLauncher() {
       <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
         <AnimatePresence>
           {!isOpen && (
-            <motion.div
+            <motion.button
+              type="button"
               initial={{ opacity: 0, x: 10, scale: 0.9 }}
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 10, scale: 0.9 }}
@@ -207,11 +208,11 @@ export function ChatbotLauncher() {
                 setIsOpen(true);
                 setIsMinimized(false);
               }}
-              className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200/90 shadow-lg text-xs font-semibold text-slate-800 cursor-pointer hover:bg-slate-50 hover:shadow-xl transition-all"
+              className="hidden min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-md transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:flex"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-              <span>Ask RentHub AI</span>
-            </motion.div>
+              <MessageCircle className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+              <span>Ask RentHub assistant</span>
+            </motion.button>
           )}
         </AnimatePresence>
 
@@ -223,8 +224,8 @@ export function ChatbotLauncher() {
             setIsOpen((prev) => !prev);
             setIsMinimized(false);
           }}
-          className="relative w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-700 text-white shadow-xl hover:shadow-2xl flex items-center justify-center transition-shadow focus:outline-none focus:ring-4 focus:ring-blue-100"
-          aria-label={isOpen ? 'Close Chatbot' : 'Open RentHub AI Assistant'}
+          className="relative flex h-14 w-14 items-center justify-center rounded-full bg-blue-700 text-white shadow-lg transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          aria-label={isOpen ? 'Close assistant' : 'Open RentHub assistant'}
         >
           <AnimatePresence mode="wait">
             {isOpen ? (
@@ -246,9 +247,7 @@ export function ChatbotLauncher() {
                 transition={{ duration: 0.15 }}
                 className="relative"
               >
-                <Bot className="w-6 h-6" />
-                <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 border-2 border-blue-600 rounded-full animate-ping" />
-                <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 border-2 border-blue-600 rounded-full" />
+                <Bot className="w-6 h-6" aria-hidden="true" />
               </motion.div>
             )}
           </AnimatePresence>
@@ -278,17 +277,17 @@ export function ChatbotLauncher() {
       {/* ── Minimized Pill ──────────────────────────────── */}
       <AnimatePresence>
         {isOpen && isMinimized && (
-          <motion.div
+          <motion.button
+            type="button"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             onClick={() => setIsMinimized(false)}
-            className="fixed bottom-22 right-6 z-40 bg-white border border-slate-200/90 rounded-full shadow-lg px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-slate-50 text-xs font-semibold text-slate-800"
+            className="fixed bottom-24 right-6 z-40 flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-lg transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
-            <Bot className="w-4 h-4 text-blue-600" />
-            <span>RentHub Assistant</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          </motion.div>
+            <Bot className="w-4 h-4 text-blue-700" aria-hidden="true" />
+            <span>RentHub assistant</span>
+          </motion.button>
         )}
       </AnimatePresence>
 

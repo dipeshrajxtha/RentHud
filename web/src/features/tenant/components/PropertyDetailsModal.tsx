@@ -12,7 +12,7 @@
  * - Sticky reservation card with transparent fee breakdown & verified landlord trust signals
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -26,7 +26,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  Target,
   Camera,
   Layers,
   Square,
@@ -54,6 +54,9 @@ const customMarkerIcon = new L.DivIcon({
   popupAnchor: [0, -32],
 });
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 interface PropertyDetailsModalProps {
   property: PropertyListing | null;
   onClose: () => void;
@@ -78,6 +81,17 @@ export function PropertyDetailsModal({
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   const [reviewsData, setReviewsData] = useState<PropertyReviewsResponse | null>(null);
   const [loadingReviews, setLoadingReviews] = useState<boolean>(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 60);
+    return () => {
+      window.clearTimeout(timer);
+      previousFocus?.focus?.();
+    };
+  }, []);
 
   // Sync state and fetch fresh details from API if available
   useEffect(() => {
@@ -119,9 +133,9 @@ export function PropertyDetailsModal({
     return [
       {
         id: 'fallback',
-        url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
+        url: '/placeholder.png',
         isCover: true,
-        caption: 'Residential Property',
+        caption: 'Residential property',
       },
     ];
   }, [currentProperty.photos, currentProperty.coverPhotoUrl]);
@@ -134,6 +148,25 @@ export function PropertyDetailsModal({
   // Keyboard navigation for photo gallery
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+          (element) => element.offsetParent !== null
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+
       if (e.key === 'ArrowLeft') {
         setActivePhotoIndex((prev) => (prev === 0 ? photos.length - 1 : prev - 1));
       } else if (e.key === 'ArrowRight') {
@@ -143,7 +176,12 @@ export function PropertyDetailsModal({
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
   }, [photos.length, onClose]);
 
   const coords = currentProperty.location ?? { latitude: 27.708, longitude: 85.32 };
@@ -152,20 +190,24 @@ export function PropertyDetailsModal({
     <AnimatePresence>
       <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6">
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="property-details-title"
           initial={{ opacity: 0, scale: 0.96, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 20 }}
           transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-5xl bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
+          className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         >
           {/* Top Bar Floating Controls */}
           <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
             <button
               type="button"
               onClick={() => onToggleSave(currentProperty.id)}
-              className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 bg-white/95 backdrop-blur-md border border-slate-200 shadow-md text-slate-700 hover:text-rose-600 hover:bg-white cursor-pointer"
-              aria-label="Save to Wishlist"
-              title="Save to Wishlist"
+              className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 bg-white/95 backdrop-blur-md border border-slate-200 shadow-md text-slate-700 hover:text-rose-600 hover:bg-white cursor-pointer"
+              aria-label="Save to saved homes"
+              title="Save to saved homes"
             >
               <Heart
                 className={`w-4 h-4 transition-transform active:scale-125 ${
@@ -174,10 +216,11 @@ export function PropertyDetailsModal({
               />
             </button>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 bg-white/95 backdrop-blur-md border border-slate-200 shadow-md text-slate-700 hover:text-slate-900 hover:bg-white cursor-pointer"
-              aria-label="Close modal"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-md backdrop-blur-md transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              aria-label="Close property details"
             >
               <X className="w-5 h-5" />
             </button>
@@ -186,7 +229,7 @@ export function PropertyDetailsModal({
           {/* Main Scrollable View */}
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
             {/* ── 1. Hero Photo Gallery ── */}
-            <div className="relative bg-slate-950">
+            <div className="relative bg-slate-100">
               <div className="relative aspect-[16/9] sm:aspect-[21/9] max-h-[380px] w-full shrink-0 overflow-hidden">
                 <img
                   src={photos[activePhotoIndex]?.url}
@@ -194,8 +237,8 @@ export function PropertyDetailsModal({
                   className="w-full h-full object-cover transition-all duration-300"
                 />
 
-                {/* Subtle gradient vignettes */}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none" />
+                {/* Photo scrim for legibility */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-slate-950/25" />
 
                 {/* Left / Right Carousel Controls */}
                 {photos.length > 1 && (
@@ -221,44 +264,46 @@ export function PropertyDetailsModal({
                       <ChevronRight className="w-5 h-5" />
                     </button>
 
-                    {/* Photo counter pill */}
-                    <div className="absolute bottom-4 right-4 px-3 py-1.5 rounded-xl text-xs font-semibold bg-black/80 backdrop-blur-md text-white border border-white/20 flex items-center gap-1.5 shadow-md">
-                      <Camera className="w-3.5 h-3.5 text-blue-400" />
+                    {/* Photo counter */}
+                    <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-md backdrop-blur-sm">
+                      <Camera className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
                       <span>
-                        {activePhotoIndex + 1} of {photos.length} Photos
+                        {activePhotoIndex + 1} of {photos.length}
                       </span>
                     </div>
                   </>
                 )}
 
-                {/* Caption Overlay */}
+                {/* Caption */}
                 {photos[activePhotoIndex]?.caption && (
-                  <div className="absolute bottom-4 left-4 max-w-sm sm:max-w-md px-3.5 py-1.5 rounded-xl text-xs font-medium bg-black/80 backdrop-blur-md text-white border border-white/10 truncate shadow-md">
+                  <div className="absolute bottom-4 left-4 max-w-sm truncate rounded-lg border border-slate-200 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-800 shadow-md backdrop-blur-sm sm:max-w-md">
                     {photos[activePhotoIndex].caption}
                   </div>
                 )}
               </div>
 
-              {/* Interactive Thumbnail Strip */}
+              {/* Thumbnail strip */}
               {photos.length > 1 && (
-                <div className="bg-slate-900/95 px-4 py-3 flex items-center gap-3 overflow-x-auto border-t border-slate-800 scrollbar-thin">
-                  <span className="text-[11px] font-bold text-slate-400 shrink-0 uppercase tracking-wider mr-1">
-                    Gallery Strip:
+                <div className="flex items-center gap-3 overflow-x-auto border-t border-slate-200 bg-white px-4 py-3 scrollbar-thin">
+                  <span className="mr-1 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Photos
                   </span>
                   {photos.map((ph, idx) => (
                     <button
                       key={ph.id || idx}
                       type="button"
                       onClick={() => setActivePhotoIndex(idx)}
-                      className={`relative rounded-xl overflow-hidden shrink-0 w-16 h-12 sm:w-20 sm:h-14 transition-all duration-200 border-2 cursor-pointer ${
+                      className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:h-14 sm:w-20 ${
                         activePhotoIndex === idx
-                          ? 'border-blue-500 ring-2 ring-blue-500/50 opacity-100 scale-105 shadow-md'
-                          : 'border-transparent opacity-60 hover:opacity-95 hover:border-slate-500'
+                          ? 'border-blue-600 opacity-100 ring-2 ring-blue-600/20'
+                          : 'border-slate-200 opacity-70 hover:border-slate-400 hover:opacity-100'
                       }`}
+                      aria-label={`Show photo ${idx + 1} of ${photos.length}`}
+                      aria-pressed={activePhotoIndex === idx}
                     >
-                      <img src={ph.url} alt="" className="w-full h-full object-cover" />
+                      <img src={ph.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                       {ph.isCover && (
-                        <span className="absolute bottom-0.5 left-0.5 px-1 py-0.2 rounded text-[8px] bg-black/80 text-white font-bold uppercase">
+                        <span className="absolute bottom-0.5 left-0.5 rounded bg-white/95 px-1 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
                           Cover
                         </span>
                       )}
@@ -270,42 +315,43 @@ export function PropertyDetailsModal({
 
             {/* ── 2. Content Body ── */}
             <div className="p-5 sm:p-7 md:p-8 space-y-7 bg-white">
-              {/* Survey Match Breakdown Card (if 100% matched) */}
+              {/* Match breakdown */}
               {surveyMatch?.isPerfectMatch && (
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="rounded-2xl p-5 bg-gradient-to-r from-amber-50 via-orange-50/70 to-amber-50 border border-amber-300 shadow-xs"
+                  className="rounded-xl border border-blue-200 bg-blue-50 p-5"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold shadow-md shrink-0">
-                      <Sparkles className="w-6 h-6" />
+                  <div className="flex items-start gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                      <Target className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-bold text-amber-950 font-display">
-                          100% Survey Match — Tailored For You
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-base font-bold text-slate-950">
+                          Strong match for your preferences
                         </h3>
-                        <StatusPill variant="warning" size="sm">
-                          Top Recommendation
+                        <StatusPill variant="info" size="sm">
+                          Top recommendation
                         </StatusPill>
                       </div>
-                      <p className="text-xs text-amber-800 mt-0.5">
-                        This home fulfills 100% of your onboarding preferences (Rent budget, BHK size, Kathmandu Valley locality & priority amenities).
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                        This home meets all of the preferences you saved during onboarding: budget,
+                        layout, locality, and priority amenities.
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-3.5 border-t border-amber-200/80">
-                    {surveyMatch.criteria.map((c) => (
+                  <div className="mt-4 grid grid-cols-1 gap-2 border-t border-blue-200 pt-3.5 sm:grid-cols-2">
+                    {surveyMatch.criteria.map((criterion) => (
                       <div
-                        key={c.key}
-                        className="flex items-center gap-2 text-xs text-amber-950 bg-white/70 px-3 py-2 rounded-xl border border-amber-200/70 shadow-2xs"
+                        key={criterion.key}
+                        className="flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs text-slate-700"
                       >
-                        <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckCircle className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                         <span className="truncate">
-                          <strong className="font-semibold text-slate-900">{c.label}:</strong>{' '}
-                          {c.detail}
+                          <strong className="font-semibold text-slate-900">{criterion.label}:</strong>{' '}
+                          {criterion.detail}
                         </span>
                       </div>
                     ))}
@@ -336,17 +382,20 @@ export function PropertyDetailsModal({
                     </StatusPill>
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+                  <h1
+                    id="property-details-title"
+                    className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl"
+                  >
                     {currentProperty.title}
                   </h1>
 
                   <p className="text-sm flex items-center gap-2 text-slate-600">
-                    <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
+                    <MapPin className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
                     <span className="font-medium text-slate-800">
                       {currentProperty.address}, {currentProperty.city}
                     </span>
                     {currentProperty.postalCode && (
-                      <span className="text-slate-400">· Postal Code: {currentProperty.postalCode}</span>
+                      <span className="text-slate-500">· Postal Code: {currentProperty.postalCode}</span>
                     )}
                   </p>
                 </div>
@@ -377,42 +426,42 @@ export function PropertyDetailsModal({
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <Bed className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Layout</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Layout</span>
                     <strong className="text-slate-900 font-bold">{selectedUnit?.bedrooms ?? 2} BHK</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <Bath className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Bathrooms</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Bathrooms</span>
                     <strong className="text-slate-900 font-bold">{selectedUnit?.bathrooms ?? 1} Bath</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <Square className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Floor Area</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Floor Area</span>
                     <strong className="text-slate-900 font-bold">{selectedUnit?.areaSqft ?? 650} sq.ft</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <Layers className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Building</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Building</span>
                     <strong className="text-slate-900 font-bold">{currentProperty.totalFloors} Floor(s)</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <Car className="w-4 h-4 text-blue-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Parking</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Parking</span>
                     <strong className="text-slate-900 font-bold">Bike & Car</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/60 shadow-2xs">
                   <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Status</span>
+                    <span className="text-[11px] text-slate-500 block font-semibold uppercase">Status</span>
                     <strong className="text-emerald-700 font-bold">Available Now</strong>
                   </div>
                 </div>
@@ -446,70 +495,80 @@ export function PropertyDetailsModal({
                         return (
                           <div
                             key={unit.id}
-                            onClick={() => setSelectedUnitId(unit.id)}
-                            className={`p-4 rounded-2xl transition-all duration-200 border cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+                            className={`flex flex-col items-start justify-between gap-4 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center ${
                               isSelected
-                                ? 'bg-blue-50/50 border-blue-500 ring-2 ring-blue-500/20 shadow-sm'
+                                ? 'border-blue-400 bg-blue-50/50 ring-2 ring-blue-600/10'
                                 : isAvail
-                                ? 'bg-white border-slate-200 hover:border-slate-300 shadow-2xs'
-                                : 'bg-slate-50 border-slate-200 opacity-60'
+                                ? 'border-slate-200 bg-white hover:border-slate-300'
+                                : 'border-slate-200 bg-slate-50 opacity-70'
                             }`}
                           >
-                            <div className="flex items-start gap-3">
-                              <div
-                                className={`w-5 h-5 rounded-full mt-0.5 border flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white'
+                            <label
+                              className={`flex flex-1 items-start gap-3 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
+                                isAvail ? 'cursor-pointer' : 'cursor-not-allowed'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`unit-${currentProperty.id}`}
+                                value={unit.id}
+                                checked={isSelected}
+                                disabled={!isAvail}
+                                onChange={() => setSelectedUnitId(unit.id)}
+                                className="sr-only"
+                              />
+                              <span
+                                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                  isSelected
+                                    ? 'border-blue-600 bg-blue-600 text-white'
+                                    : 'border-slate-300 bg-white'
                                 }`}
+                                aria-hidden="true"
                               >
-                                {isSelected && <Check className="w-3 h-3" />}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="text-sm font-bold text-slate-900">
+                                {isSelected && <Check className="h-3 w-3" />}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="mb-1 flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-slate-900">
                                     {unit.unitIdentifier}
                                   </span>
                                   <StatusPill variant={isAvail ? 'success' : 'neutral'} size="sm">
                                     {isAvail ? 'Available' : unit.availabilityStatus.replace('_', ' ')}
                                   </StatusPill>
-                                </div>
-                                <div className="flex items-center gap-2.5 text-xs text-slate-500 font-medium">
+                                </span>
+                                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-slate-500">
                                   <span>Floor {unit.floorNumber}</span>
                                   <span className="text-slate-300">•</span>
                                   <span>{unit.bedrooms} BHK</span>
                                   <span className="text-slate-300">•</span>
-                                  <span>{unit.bathrooms} Bath</span>
+                                  <span>{unit.bathrooms} bath</span>
                                   {unit.areaSqft && (
                                     <>
                                       <span className="text-slate-300">•</span>
-                                      <span>{unit.areaSqft} sq.ft</span>
+                                      <span>{unit.areaSqft} sq ft</span>
                                     </>
                                   )}
-                                </div>
-                              </div>
-                            </div>
+                                </span>
+                              </span>
+                            </label>
 
-                            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+                            <div className="flex w-full items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
                               <div className="sm:text-right">
-                                <div className="text-sm font-bold text-slate-900">
+                                <div className="text-sm font-semibold tabular-nums text-slate-900">
                                   NPR {unit.monthlyRent.toLocaleString()}
                                   <span className="text-xs font-normal text-slate-500"> / mo</span>
                                 </div>
-                                <span className="text-[11px] text-slate-400">
-                                  Deposit: NPR {unit.securityDeposit.toLocaleString()}
+                                <span className="text-[11px] text-slate-500">
+                                  Deposit NPR {unit.securityDeposit.toLocaleString()}
                                 </span>
                               </div>
 
                               <button
                                 type="button"
                                 disabled={!isAvail}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSelectUnitToApply(currentProperty, unit);
-                                }}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                                  isSelected
-                                    ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
-                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                onClick={() => onSelectUnitToApply(currentProperty, unit)}
+                                className={`justify-center ${
+                                  isSelected ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'
                                 }`}
                               >
                                 Apply
@@ -645,7 +704,7 @@ export function PropertyDetailsModal({
                             <span className="text-lg font-extrabold text-slate-900">
                               {reviewsData.summary.averageRating?.toFixed(1) ?? '—'}
                             </span>
-                            <span className="text-[11px] text-slate-400">/ 5.0</span>
+                            <span className="text-[11px] text-slate-500">/ 5.0</span>
                           </div>
                         </div>
 
@@ -657,7 +716,7 @@ export function PropertyDetailsModal({
                             <span className="text-lg font-extrabold text-slate-900">
                               {reviewsData.summary.cleanlinessAverage?.toFixed(1) ?? '—'}
                             </span>
-                            <span className="text-[11px] text-slate-400">/ 5.0</span>
+                            <span className="text-[11px] text-slate-500">/ 5.0</span>
                           </div>
                         </div>
 
@@ -669,7 +728,7 @@ export function PropertyDetailsModal({
                             <span className="text-lg font-extrabold text-slate-900">
                               {reviewsData.summary.communicationAverage?.toFixed(1) ?? '—'}
                             </span>
-                            <span className="text-[11px] text-slate-400">/ 5.0</span>
+                            <span className="text-[11px] text-slate-500">/ 5.0</span>
                           </div>
                         </div>
                       </div>
@@ -677,7 +736,7 @@ export function PropertyDetailsModal({
 
                     {/* Reviews List */}
                     {loadingReviews ? (
-                      <div className="p-8 text-center text-xs text-slate-400">
+                      <div className="p-8 text-center text-xs text-slate-500">
                         Loading verified reviews…
                       </div>
                     ) : reviewsData && reviewsData.reviews.length > 0 ? (
@@ -705,12 +764,12 @@ export function PropertyDetailsModal({
                                     <span className="text-xs font-bold text-slate-900">
                                       {rev.authorName}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                                       <ShieldCheck className="w-3 h-3 text-emerald-600" />
                                       Verified Resident
                                     </span>
                                   </div>
-                                  <span className="text-[10px] text-slate-400">
+                                  <span className="text-[11px] text-slate-500">
                                     {new Date(rev.createdAt).toLocaleDateString(undefined, {
                                       month: 'short',
                                       year: 'numeric',
@@ -738,7 +797,7 @@ export function PropertyDetailsModal({
                                 {rev.amenitiesFeedback.split(',').map((tag, idx) => (
                                   <span
                                     key={idx}
-                                    className="text-[10px] font-medium px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700"
+                                    className="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700"
                                   >
                                     ✓ {tag.trim()}
                                   </span>
@@ -775,7 +834,7 @@ export function PropertyDetailsModal({
                   {/* Booking / Financials Card */}
                   <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200 shadow-sm space-y-5 sticky top-4">
                     <div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         Selected Unit Rental
                       </span>
                       <div className="flex items-baseline gap-1 mt-1">
@@ -840,7 +899,7 @@ export function PropertyDetailsModal({
                         className="w-full py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Heart className={`w-3.5 h-3.5 ${isSaved ? 'fill-rose-500 text-rose-500' : 'text-slate-500'}`} />
-                        <span>{isSaved ? 'Saved to Wishlist' : 'Save to Wishlist'}</span>
+                        <span>{isSaved ? 'Saved to your homes' : 'Save this home'}</span>
                       </button>
                     </div>
 
@@ -901,7 +960,7 @@ export function PropertyDetailsModal({
           {/* ── 5. Mobile Fixed Bottom Floating Bar ── */}
           <div className="lg:hidden p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-4 shrink-0 shadow-lg">
             <div>
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Starting Rent</span>
+              <span className="text-[11px] text-slate-500 font-bold uppercase block">Starting rent</span>
               <div className="text-lg font-extrabold text-slate-900">
                 NPR {(selectedUnit?.monthlyRent ?? currentProperty.minMonthlyRent).toLocaleString()}
                 <span className="text-xs font-normal text-slate-500"> / mo</span>

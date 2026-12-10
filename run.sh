@@ -70,13 +70,22 @@ if ! command -v npm &>/dev/null; then
   exit 1
 fi
 
-# ── Install deps if node_modules are missing ──────────────────────
-if [[ ! -d "$SERVER_DIR/node_modules" ]]; then
+# ── Install deps if missing or incomplete ───────────────────────────
+# A present-but-broken node_modules (e.g. a partial/interrupted install)
+# is worse than a missing one, so also reinstall when the package's own
+# binary is absent.
+need_install() {
+  local dir="$1" bin="$2"
+  [[ ! -d "$dir/node_modules" \
+    || ( ! -e "$dir/node_modules/.bin/$bin" && ! -e "$dir/node_modules/.bin/$bin.cmd" ) ]]
+}
+
+if need_install "$SERVER_DIR" "tsx"; then
   echo -e "${YELLOW}Installing server dependencies...${RESET}"
   (cd "$SERVER_DIR" && npm install)
 fi
 
-if [[ ! -d "$WEB_DIR/node_modules" ]]; then
+if need_install "$WEB_DIR" "vite"; then
   echo -e "${YELLOW}Installing web dependencies...${RESET}"
   (cd "$WEB_DIR" && npm install)
 fi

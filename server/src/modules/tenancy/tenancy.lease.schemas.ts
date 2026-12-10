@@ -8,9 +8,12 @@ export const leaseIdParamSchema = z.object({
 
 export type LeaseIdParam = z.infer<typeof leaseIdParamSchema>;
 
-/** Request body schema for signing lease with optional signature & biometric PNGs */
+/** Request body schema for signing lease — requires digital signature, optional biometric PNG */
 export const signLeaseSchema = z.object({
-  signatureData: z.string().trim().optional(),
+  signatureData: z
+    .string({ required_error: 'Digital signature is compulsory to execute this lease agreement' })
+    .trim()
+    .min(20, 'Please draw or upload your digital signature before signing'),
   biometricData: z.string().trim().optional(),
 });
 

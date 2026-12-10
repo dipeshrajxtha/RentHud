@@ -851,6 +851,7 @@ export async function getLandlordProperties(
       sql<number>`ST_X(p.location::geometry)`.as('longitude'),
     ])
     .where('p.landlord_id', '=', landlordId)
+    .where('p.is_active', '=', true)
     .orderBy('p.created_at', 'desc')
     .execute();
 
@@ -1058,7 +1059,10 @@ export async function updateProperty(
 }
 
 /**
- * Soft deactivates a property owned by the landlord. Ensures no active/pending tenancies exist.
+ * Removes or soft-deactivates a property owned by the landlord.
+ * Blocks removal if any unit is occupied or has active/pending tenancies.
+ * Properties with no tenancy/payment audit history are cleanly deleted from the system;
+ * properties with historical completed/terminated leases are deactivated and hidden from listings.
  */
 export async function deleteProperty(
   db: Kysely<Database>,
@@ -1079,7 +1083,7 @@ export async function deleteProperty(
     throw new ForbiddenError('You do not have permission to manage this property');
   }
 
-  // Check if any unit in the property has active or pending tenancies
+  // Block removal if any unit has an active or pending_signature tenancy
   const activeTenancy = await db
     .selectFrom('tenancies as t')
     .innerJoin('property_units as u', 'u.id', 't.unit_id')
@@ -1089,20 +1093,109 @@ export async function deleteProperty(
     .executeTakeFirst();
 
   if (activeTenancy) {
-    throw new ConflictError('Cannot deactivate property with active or pending tenancies');
+    throw new ConflictError('Cannot remove property with an occupied unit or active/pending tenancy');
   }
 
-  // Soft-deactivate property
-  await db
-    .updateTable('properties')
-    .set({
-      is_active: false,
-      updated_at: sql`NOW()`,
-    })
-    .where('id', '=', propertyId)
-    .execute();
+  // Also block removal if any unit is explicitly occupied or awaiting lease execution
+  const occupiedUnit = await db
+    .selectFrom('property_units')
+    .select('id')
+    .where('property_id', '=', propertyId)
+    .where('availability_status', 'in', ['ON_RENT', 'PENDING_SIGNATURE'])
+    .executeTakeFirst();
 
-  return { message: 'Property successfully deactivated' };
+  if (occupiedUnit) {
+    throw new ConflictError('Cannot remove property while a unit is currently occupied or reserved for lease');
+  }
+
+  return await db.transaction().execute(async (trx) => {
+    const units = await trx
+      .selectFrom('property_units')
+      .select('id')
+      .where('property_id', '=', propertyId)
+      .execute();
+    const unitIds = units.map((u) => u.id);
+
+    // Check for settled/historical audit records (completed or terminated tenancies, rent payments, reviews, disputes)
+    const historicalTenancy =
+      unitIds.length > 0
+        ? await trx
+            .selectFrom('tenancies')
+            .select('id')
+            .where('unit_id', 'in', unitIds)
+            .where('status', 'in', ['completed', 'terminated_early'])
+            .executeTakeFirst()
+        : undefined;
+
+    const existingPayment = await trx
+      .selectFrom('rent_payments')
+      .select('id')
+      .where('property_id', '=', propertyId)
+      .executeTakeFirst();
+
+    const existingReview = await trx
+      .selectFrom('tenancy_reviews')
+      .select('id')
+      .where('property_id', '=', propertyId)
+      .executeTakeFirst();
+
+    const existingDispute = await trx
+      .selectFrom('listing_disputes')
+      .select('id')
+      .where('property_id', '=', propertyId)
+      .executeTakeFirst();
+
+    if (historicalTenancy || existingPayment || existingReview || existingDispute) {
+      // Preserve financial & legal history, cancel any open pending applications, and deactivate property + units
+      if (unitIds.length > 0) {
+        await trx
+          .updateTable('rental_requests')
+          .set({ status: 'cancelled', updated_at: sql`NOW()` })
+          .where('unit_id', 'in', unitIds)
+          .where('status', '=', 'pending')
+          .execute();
+
+        await trx
+          .updateTable('property_units')
+          .set({ availability_status: 'UNAVAILABLE', updated_at: sql`NOW()` })
+          .where('property_id', '=', propertyId)
+          .execute();
+      }
+
+      await trx
+        .updateTable('properties')
+        .set({
+          is_active: false,
+          updated_at: sql`NOW()`,
+        })
+        .where('id', '=', propertyId)
+        .execute();
+
+      return { message: 'Property archived and removed from active listings' };
+    }
+
+    // No active/historical tenants exist — remove property and child records completely
+    if (unitIds.length > 0) {
+      await trx.deleteFrom('tenancies').where('unit_id', 'in', unitIds).execute();
+      await trx.deleteFrom('rental_requests').where('unit_id', 'in', unitIds).execute();
+      await trx.deleteFrom('maintenance_requests').where('unit_id', 'in', unitIds).execute();
+      await trx.deleteFrom('unit_amenities').where('unit_id', 'in', unitIds).execute();
+      await trx.deleteFrom('photos').where('unit_id', 'in', unitIds).execute();
+      await trx.deleteFrom('property_units').where('property_id', '=', propertyId).execute();
+    }
+
+    await trx.deleteFrom('maintenance_requests').where('property_id', '=', propertyId).execute();
+    await trx.deleteFrom('photos').where('property_id', '=', propertyId).execute();
+    await trx.deleteFrom('property_amenities').where('property_id', '=', propertyId).execute();
+    await trx.deleteFrom('verifications').where('property_id', '=', propertyId).execute();
+    await trx
+      .deleteFrom('properties')
+      .where('id', '=', propertyId)
+      .where('landlord_id', '=', landlordId)
+      .execute();
+
+    return { message: 'Property permanently removed from the system' };
+  });
 }
 
 /**

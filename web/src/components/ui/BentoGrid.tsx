@@ -64,21 +64,21 @@ export function BentoCard({
     2: 'row-span-2',
   };
 
-  return (
-    <motion.div
-      whileHover={onClick ? { y: -2 } : undefined}
-      onClick={onClick}
-      className={cn(
-        'group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 md:p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:border-slate-300 flex flex-col justify-between',
-        colSpanClasses[colSpan],
-        rowSpanClasses[rowSpan],
-        onClick && 'cursor-pointer',
-        className
-      )}
-    >
-      {/* Subtle Ambient Background Gradient */}
+  const classes = cn(
+    'group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-slate-300 hover:shadow-md md:p-6',
+    colSpanClasses[colSpan],
+    rowSpanClasses[rowSpan],
+    onClick && 'cursor-pointer',
+    className
+  );
+
+  const content = (
+    <>
       {gradient && (
-        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-blue-50/70 blur-2xl transition-opacity duration-300 group-hover:opacity-100 opacity-60" />
+        <div
+          className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-blue-50/70 opacity-60 blur-2xl transition-opacity group-hover:opacity-100"
+          aria-hidden="true"
+        />
       )}
 
       {header && <div className="mb-4 w-full">{header}</div>}
@@ -87,7 +87,7 @@ export function BentoCard({
         {(icon || badge) && (
           <div className="flex items-center justify-between pb-1">
             {icon && (
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-colors group-hover:bg-blue-50 group-hover:text-blue-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 transition-colors group-hover:bg-blue-50 group-hover:text-blue-700">
                 {icon}
               </div>
             )}
@@ -96,17 +96,28 @@ export function BentoCard({
         )}
 
         {title && (
-          <h3 className="font-display text-base font-bold text-slate-900 tracking-tight">
-            {title}
-          </h3>
+          <h3 className="font-display text-base font-bold tracking-tight text-slate-900">{title}</h3>
         )}
 
-        {description && (
-          <p className="text-xs text-slate-500 leading-relaxed">{description}</p>
-        )}
+        {description && <p className="text-xs leading-relaxed text-slate-500">{description}</p>}
 
         {children && <div className="pt-2">{children}</div>}
       </div>
-    </motion.div>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <motion.button
+        type="button"
+        whileHover={{ y: -2 }}
+        onClick={onClick}
+        className={classes}
+      >
+        {content}
+      </motion.button>
+    );
+  }
+
+  return <motion.div className={classes}>{content}</motion.div>;
 }

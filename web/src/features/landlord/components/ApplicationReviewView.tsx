@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   FileText,
   CheckCircle2,
@@ -7,10 +6,9 @@ import {
   Mail,
   Calendar,
   ArrowRight,
-  X,
 } from 'lucide-react';
 import type { LandlordApplication, LandlordLease } from '@/types/landlord';
-import { ShimmerButton, StatusPill, FilterTabs, FormSelect } from '@/components/ui';
+import { ShimmerButton, StatusPill, FilterTabs, FormSelect, ModernModal } from '@/components/ui';
 
 type AppFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -72,19 +70,22 @@ export function ApplicationReviewView({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Editorial Screening Desk Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-display font-bold text-slate-900 tracking-tight">
-            Tenant Application Screening
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            Applicant Verification &amp; Intake
+          </span>
+          <h1 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Tenant application screening
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Review applicant credentials, evaluate tenancy requests, and approve draft digital leases.
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Evaluate prospective resident profiles, verify citizenship readiness, and issue digital tenancy agreements.
           </p>
         </div>
 
         {/* Filter Pills */}
-        <div className="font-display">
+        <div className="font-heading">
           <FilterTabs
             tabs={[
               { id: 'ALL', label: 'All', count: applications.length },
@@ -111,7 +112,7 @@ export function ApplicationReviewView({
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
           {errorMsg}
         </div>
       )}
@@ -237,7 +238,7 @@ export function ApplicationReviewView({
 
                 {/* Action Buttons */}
                 <div className="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
-                  <span className="text-[10px] font-mono text-slate-400">
+                  <span className="text-[11px] font-mono text-slate-500">
                     Application ID: {app.id.slice(0, 8)}
                   </span>
 
@@ -287,138 +288,114 @@ export function ApplicationReviewView({
       )}
 
       {/* Approve Confirmation Modal */}
-      <AnimatePresence>
-        {selectedApp && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-7 max-w-md w-full space-y-4"
+      <ModernModal
+        isOpen={Boolean(selectedApp)}
+        onClose={() => setSelectedApp(null)}
+        maxWidth="md"
+        title={
+          <span className="font-display text-lg font-bold text-slate-950">
+            Confirm application approval
+          </span>
+        }
+        subtitle={selectedApp ? `${selectedApp.tenant?.name} · ${selectedApp.unit?.unitIdentifier}` : undefined}
+        footer={
+          <>
+            <button type="button" onClick={() => setSelectedApp(null)} className="btn-secondary justify-center">
+              Cancel
+            </button>
+            <ShimmerButton
+              variant="primary"
+              size="md"
+              disabled={isProcessing}
+              isLoading={isProcessing}
+              onClick={() => selectedApp && handleConfirmApprove(selectedApp)}
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 font-display">Confirm Application Approval</h3>
-                <ShimmerButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedApp(null)}
-                  className="px-2"
-                >
-                  <X className="w-5 h-5" />
-                </ShimmerButton>
-              </div>
+              Approve and issue lease
+            </ShimmerButton>
+          </>
+        }
+      >
+        {selectedApp && (
+          <div className="space-y-4 text-xs">
+            <p className="leading-relaxed text-slate-600">
+              Approving this application will automatically generate a legally binding Digital Tenancy Agreement under Nepal Muluki Civil Code 2074 for{' '}
+              <strong className="font-semibold text-slate-900">{selectedApp.tenant?.name}</strong> for unit{' '}
+              <strong className="font-semibold text-slate-900">{selectedApp.unit?.unitIdentifier}</strong>.
+            </p>
 
-              <p className="text-xs leading-relaxed text-slate-600">
-                Approving this application will automatically generate a legally binding Digital Tenancy Agreement under Nepal Muluki Civil Code 2074 for{' '}
-                <strong className="text-slate-900">{selectedApp.tenant?.name}</strong> for unit{' '}
-                <strong className="text-slate-900">{selectedApp.unit?.unitIdentifier}</strong>.
-              </p>
-
-              <div className="p-3.5 rounded-xl space-y-1.5 text-xs bg-slate-50 border border-slate-200">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Monthly Rent:</span>
-                  <span className="font-bold text-slate-900 font-display">NPR {selectedApp.unit?.monthlyRent?.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Security Deposit:</span>
-                  <span className="font-bold text-slate-900 font-display">NPR {selectedApp.unit?.securityDeposit?.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Proposed Move-in:</span>
-                  <span className="text-slate-900">{selectedApp.proposedMoveIn || 'Immediate'}</span>
-                </div>
+            <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500">Monthly rent:</span>
+                <span className="font-semibold text-slate-900">NPR {selectedApp.unit?.monthlyRent?.toLocaleString()}</span>
               </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <ShimmerButton
-                  variant="outline"
-                  size="md"
-                  onClick={() => setSelectedApp(null)}
-                >
-                  Cancel
-                </ShimmerButton>
-                <ShimmerButton
-                  variant="primary"
-                  size="md"
-                  disabled={isProcessing}
-                  isLoading={isProcessing}
-                  onClick={() => handleConfirmApprove(selectedApp)}
-                >
-                  Approve & Issue Lease
-                </ShimmerButton>
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500">Security deposit:</span>
+                <span className="font-semibold text-slate-900">NPR {selectedApp.unit?.securityDeposit?.toLocaleString()}</span>
               </div>
-            </motion.div>
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500">Proposed move-in:</span>
+                <span className="text-slate-900">{selectedApp.proposedMoveIn || 'Immediate'}</span>
+              </div>
+            </div>
           </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
 
       {/* Reject Modal */}
-      <AnimatePresence>
-        {rejectingApp && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-7 max-w-md w-full space-y-4"
+      <ModernModal
+        isOpen={Boolean(rejectingApp)}
+        onClose={() => setRejectingApp(null)}
+        maxWidth="md"
+        title={
+          <span className="font-display text-lg font-bold text-slate-950">
+            Reject application
+          </span>
+        }
+        subtitle={rejectingApp ? `${rejectingApp.tenant?.name} · ${rejectingApp.unit?.unitIdentifier}` : undefined}
+        footer={
+          <>
+            <button type="button" onClick={() => setRejectingApp(null)} className="btn-secondary justify-center">
+              Cancel
+            </button>
+            <ShimmerButton
+              variant="danger"
+              size="md"
+              disabled={isProcessing}
+              isLoading={isProcessing}
+              onClick={handleConfirmReject}
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900 font-display">Reject Application</h3>
-                <ShimmerButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setRejectingApp(null)}
-                  className="px-2"
-                >
-                  <X className="w-5 h-5" />
-                </ShimmerButton>
-              </div>
+              Confirm rejection
+            </ShimmerButton>
+          </>
+        }
+      >
+        {rejectingApp && (
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600">
+              Reject application from <strong className="font-semibold text-slate-900">{rejectingApp.tenant?.name}</strong> for{' '}
+              {rejectingApp.unit?.unitIdentifier}.
+            </p>
 
-              <p className="text-xs text-slate-600">
-                Reject application from <strong className="text-slate-900">{rejectingApp.tenant?.name}</strong> for{' '}
-                {rejectingApp.unit?.unitIdentifier}.
-              </p>
-
-              <FormSelect
-                label="Reason for rejection"
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                options={[
-                  {
-                    value: 'Unit no longer available',
-                    label: 'Unit no longer available / leased to another tenant',
-                  },
-                  { value: 'Incompatible move-in date', label: 'Incompatible move-in timeline' },
-                  {
-                    value: 'Application qualifications not met',
-                    label: 'Application qualifications not met',
-                  },
-                  { value: 'Other', label: 'Other reason' },
-                ]}
-              />
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <ShimmerButton
-                  variant="outline"
-                  size="md"
-                  onClick={() => setRejectingApp(null)}
-                >
-                  Cancel
-                </ShimmerButton>
-                <ShimmerButton
-                  variant="danger"
-                  size="md"
-                  disabled={isProcessing}
-                  isLoading={isProcessing}
-                  onClick={handleConfirmReject}
-                >
-                  Confirm Rejection
-                </ShimmerButton>
-              </div>
-            </motion.div>
+            <FormSelect
+              label="Reason for rejection"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              options={[
+                {
+                  value: 'Unit no longer available',
+                  label: 'Unit no longer available / leased to another tenant',
+                },
+                { value: 'Incompatible move-in date', label: 'Incompatible move-in timeline' },
+                {
+                  value: 'Application qualifications not met',
+                  label: 'Application qualifications not met',
+                },
+                { value: 'Other', label: 'Other reason' },
+              ]}
+            />
           </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
     </div>
   );
 }

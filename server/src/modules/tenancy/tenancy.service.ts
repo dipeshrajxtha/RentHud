@@ -888,13 +888,13 @@ export async function signLease(
       throw new ConflictError('You have already signed this lease agreement');
     }
 
-    // Save uploaded signature and biometric images if provided
-    let signatureUrl: string | null = null;
-    let biometricUrl: string | null = null;
-
-    if (input?.signatureData) {
-      signatureUrl = await saveBase64Image(input.signatureData, 'signatures');
+    // 5. Compulsory digital signature check & file persistence
+    if (!input?.signatureData || input.signatureData.trim().length < 20) {
+      throw new BadRequestError('A drawn or uploaded digital signature is compulsory before signing this lease.');
     }
+
+    const signatureUrl = await saveBase64Image(input.signatureData, 'signatures');
+    let biometricUrl: string | null = null;
     if (input?.biometricData) {
       biometricUrl = await saveBase64Image(input.biometricData, 'biometrics');
     }

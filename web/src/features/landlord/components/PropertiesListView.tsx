@@ -16,9 +16,13 @@ import {
   User,
 } from 'lucide-react';
 import type { LandlordProperty, LandlordUnit, LandlordLease } from '@/types/landlord';
-import { FormInput, StatusPill } from '@/components/ui';
+import { FormInput, StatusPill, ModernModal } from '@/components/ui';
 
 type OccupancyFilter = 'ALL' | 'OCCUPIED' | 'PARTIAL' | 'VACANT';
+
+type PendingDeletion =
+  | { kind: 'property'; propertyId: string; title: string }
+  | { kind: 'unit'; propertyId: string; unitId: string; title: string; unitLabel: string };
 
 interface PropertiesListViewProps {
   properties: LandlordProperty[];
@@ -47,6 +51,8 @@ export function PropertiesListView({
   const [filter, setFilter] = useState<OccupancyFilter>('ALL');
   const [expandedPropertyId, setExpandedPropertyId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredProperties = useMemo(() => {
     return properties.filter((p) => {
@@ -77,13 +83,22 @@ export function PropertiesListView({
     setExpandedPropertyId((prev) => (prev === id ? null : id));
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to deactivate and remove property "${title}"?`)) {
-      return;
-    }
-    setDeletingId(id);
+  const handleConfirmDelete = async () => {
+    if (!pendingDeletion) return;
+    const target = pendingDeletion;
+    setDeletingId(target.kind === 'property' ? target.propertyId : target.unitId);
+    setDeleteError(null);
     try {
-      await onDeleteProperty(id);
+      if (target.kind === 'property') {
+        await onDeleteProperty(target.propertyId);
+      } else {
+        await onDeleteUnit(target.propertyId, target.unitId);
+      }
+      setPendingDeletion(null);
+    } catch (err: any) {
+      setDeleteError(
+        err?.message || 'Unable to remove this item right now. Check for active leases or tenants.'
+      );
     } finally {
       setDeletingId(null);
     }
@@ -91,21 +106,24 @@ export function PropertiesListView({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Editorial Asset Portfolio Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-slate-900 tracking-tight">
-            My Property Assets
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            Physical Real Estate Registry
+          </span>
+          <h1 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            My property assets
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage your physical residential buildings, floor layouts, and individual rentable units.
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Manage residential buildings, floor layouts, gallery photography, and rentable unit inventory.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenAddProperty}
-          className="btn-primary btn-md flex items-center justify-center gap-2 shrink-0 font-display"
+          className="inline-flex h-11 items-center justify-center gap-2 shrink-0 rounded-xl bg-[#0B1B2B] px-5 font-heading text-xs font-semibold text-white transition-colors hover:bg-[#132d45]"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Property</span>
@@ -192,33 +210,36 @@ export function PropertiesListView({
                 <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
                   <div className="flex items-start sm:items-center gap-4 min-w-0">
                     {prop.coverPhotoUrl ? (
-                      <div
+                      <button
+                        type="button"
                         onClick={() => onOpenManagePhotos(prop)}
-                        className="relative group/cover cursor-pointer shrink-0"
-                        title="Click to manage property photos"
+                        className="group/cover relative shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                        aria-label={`Manage photos for ${prop.title}`}
+                        title="Manage property photos"
                       >
                         <img
                           src={prop.coverPhotoUrl}
-                          alt={prop.title}
-                          className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-200"
+                          alt=""
+                          className="h-16 w-16 rounded-xl border border-slate-200 object-cover sm:h-20 sm:w-20"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=600&q=80';
+                            (e.target as HTMLImageElement).src = '/placeholder.png';
                           }}
                         />
-                        <div className="absolute inset-0 bg-slate-900/40 rounded-2xl opacity-0 group-hover/cover:opacity-100 flex items-center justify-center text-white transition-opacity">
-                          <Camera className="w-5 h-5 text-white" />
-                        </div>
-                      </div>
+                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/40 text-white opacity-0 transition-opacity group-hover/cover:opacity-100 group-focus-visible:opacity-100">
+                          <Camera className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      </button>
                     ) : (
-                      <div
+                      <button
+                        type="button"
                         onClick={() => onOpenManagePhotos(prop)}
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex flex-col items-center justify-center shrink-0 cursor-pointer transition-colors bg-blue-50 border border-blue-200 text-blue-600 hover:bg-blue-100"
-                        title="Click to upload photos for this property"
+                        className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:h-20 sm:w-20"
+                        title="Upload photos for this property"
+                        aria-label={`Add photos for ${prop.title}`}
                       >
-                        <Camera className="w-5 h-5 mb-0.5" />
-                        <span className="text-[9px] font-bold font-display">Add Photo</span>
-                      </div>
+                        <Camera className="mb-0.5 h-5 w-5" aria-hidden="true" />
+                        <span className="text-[11px] font-semibold">Add photo</span>
+                      </button>
                     )}
 
                     <div className="min-w-0">
@@ -239,7 +260,7 @@ export function PropertiesListView({
 
                       <div className="flex items-center gap-3 text-xs mt-2 text-slate-600">
                         <span className="flex items-center gap-1">
-                          <Layers className="w-3.5 h-3.5 text-slate-400" />
+                          <Layers className="w-3.5 h-3.5 text-slate-500" />
                           {prop.totalFloors} Floors
                         </span>
                         {minRent !== null && (
@@ -283,9 +304,16 @@ export function PropertiesListView({
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(prop.id, prop.title)}
+                      onClick={() =>
+                        setPendingDeletion({
+                          kind: 'property',
+                          propertyId: prop.id,
+                          title: prop.title,
+                        })
+                      }
                       disabled={deletingId === prop.id}
-                      className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-xl p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                      aria-label={`Remove property ${prop.title}`}
                       title="Deactivate property"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -377,7 +405,7 @@ export function PropertiesListView({
                                     </span>
                                     <span className="text-[11px] text-slate-500"> / month</span>
                                     {unit.securityDeposit > 0 && (
-                                      <span className="text-[10px] block text-slate-400">
+                                      <span className="text-[11px] block text-slate-500">
                                         Deposit: NPR {unit.securityDeposit?.toLocaleString()}
                                       </span>
                                     )}
@@ -406,14 +434,19 @@ export function PropertiesListView({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      if (window.confirm(`Delete unit "${unit.unitIdentifier}"?`)) {
-                                        onDeleteUnit(prop.id, unit.id);
-                                      }
-                                    }}
-                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                    onClick={() =>
+                                      setPendingDeletion({
+                                        kind: 'unit',
+                                        propertyId: prop.id,
+                                        unitId: unit.id,
+                                        title: prop.title,
+                                        unitLabel: unit.unitIdentifier,
+                                      })
+                                    }
+                                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                                    aria-label={`Delete unit ${unit.unitIdentifier}`}
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                   </button>
                                 </div>
                               </div>
@@ -429,6 +462,66 @@ export function PropertiesListView({
           })}
         </div>
       )}
+
+      <ModernModal
+        isOpen={Boolean(pendingDeletion)}
+        onClose={() => {
+          setPendingDeletion(null);
+          setDeleteError(null);
+        }}
+        title={pendingDeletion?.kind === 'unit' ? 'Delete this unit?' : 'Remove this property?'}
+        subtitle={
+          pendingDeletion?.kind === 'unit'
+            ? 'Unoccupied units with no tenancy history are permanently deleted from the system.'
+            : 'Unoccupied properties with no tenant or active lease are permanently removed from RentHub.'
+        }
+        maxWidth="md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingDeletion(null);
+                setDeleteError(null);
+              }}
+              disabled={Boolean(deletingId)}
+              className="btn-secondary justify-center disabled:opacity-50"
+            >
+              Keep {pendingDeletion?.kind === 'unit' ? 'unit' : 'property'}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={Boolean(deletingId)}
+              className="btn-danger justify-center disabled:opacity-50"
+            >
+              {deletingId
+                ? 'Removing…'
+                : pendingDeletion?.kind === 'unit'
+                ? 'Delete unit'
+                : 'Remove property'}
+            </button>
+          </>
+        }
+      >
+        {pendingDeletion && (
+          <div className="space-y-3">
+            {deleteError && (
+              <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                {deleteError}
+              </div>
+            )}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <p className="font-semibold text-slate-900">{pendingDeletion.title}</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {pendingDeletion.kind === 'unit'
+                  ? `Unit ${pendingDeletion.unitLabel}`
+                  : 'Whole property and its units'}
+              </p>
+            </div>
+          </div>
+        )}
+      </ModernModal>
     </div>
   );
 }

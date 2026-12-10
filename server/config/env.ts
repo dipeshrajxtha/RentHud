@@ -64,6 +64,17 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
 
+  // Desktop & deployment integration options
+  SERVE_WEB_DIST: z.string().optional(),
+  ALLOW_LOCAL_DEV_LOGIN: z
+    .string()
+    .transform((val) => val === 'true' || val === '1')
+    .default('false'),
+  COOKIE_SECURE: z
+    .string()
+    .transform((val) => val === 'true' || val === '1')
+    .optional(),
+
   // AI Assistant Configuration
   GEMINI_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
@@ -95,6 +106,9 @@ export const config = {
     isProduction: env.NODE_ENV === 'production',
     isTest: env.NODE_ENV === 'test',
     isDevelopment: env.NODE_ENV === 'development',
+    serveWebDist: env.SERVE_WEB_DIST,
+    allowLocalDevLogin: env.ALLOW_LOCAL_DEV_LOGIN,
+    cookieSecure: env.COOKIE_SECURE,
   },
   database: {
     connectionString: env.DATABASE_URL,

@@ -3,6 +3,28 @@ import type { Database, KycSubmission, KycStatus } from '../../types/database.js
 import { BadRequestError, NotFoundError, ForbiddenError } from '../../common/errors/index.js';
 import { saveBase64Image } from '../../common/utils/storage.js';
 
+function mapKycRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    userRole: row.user_role,
+    citizenshipFrontUrl: row.citizenship_front_url,
+    citizenshipBackUrl: row.citizenship_back_url,
+    policeReportUrl: row.police_report_url ?? null,
+    ownershipDocumentUrl: row.ownership_document_url ?? null,
+    businessRegistrationUrl: row.business_registration_url ?? null,
+    status: row.status,
+    reviewedBy: row.reviewed_by ?? null,
+    reviewedAt: row.reviewed_at ?? null,
+    rejectionReason: row.rejection_reason ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
+    userName: row.user_name ?? undefined,
+    userEmail: row.user_email ?? undefined,
+    userAvatar: row.user_avatar ?? null,
+  };
+}
+
 /**
  * Check if a user has an approved KYC submission.
  */
@@ -25,14 +47,14 @@ export async function isUserKycApproved(
 export async function getMyKycSubmission(
   db: Kysely<Database>,
   userId: string
-): Promise<KycSubmission | null> {
+): Promise<any | null> {
   const row = await db
     .selectFrom('kyc_submissions')
     .selectAll()
     .where('user_id', '=', userId)
     .orderBy('created_at', 'desc')
     .executeTakeFirst();
-  return row ?? null;
+  return row ? mapKycRow(row) : null;
 }
 
 interface SubmitKycInput {
@@ -91,7 +113,7 @@ export async function submitKycDocuments(
     await db.deleteFrom('kyc_submissions').where('id', '=', existing.id).execute();
   }
 
-  return await db
+  const inserted = await db
     .insertInto('kyc_submissions')
     .values({
       user_id: userId,
@@ -104,6 +126,8 @@ export async function submitKycDocuments(
     })
     .returningAll()
     .executeTakeFirstOrThrow();
+
+  return mapKycRow(inserted) as any;
 }
 
 /**
@@ -115,7 +139,7 @@ export async function listKycSubmissions(
 ): Promise<any[]> {
   let query = db
     .selectFrom('kyc_submissions as k')
-    .innerJoin('users as u', 'u.id', 'k.user_id')
+    .leftJoin('users as u', 'u.id', 'k.user_id')
     .select([
       'k.id',
       'k.user_id',
@@ -126,9 +150,11 @@ export async function listKycSubmissions(
       'k.ownership_document_url',
       'k.business_registration_url',
       'k.status',
+      'k.reviewed_by',
       'k.reviewed_at',
       'k.rejection_reason',
       'k.created_at',
+      'k.updated_at',
       'u.name as user_name',
       'u.email as user_email',
       'u.avatar_url as user_avatar',
@@ -138,7 +164,8 @@ export async function listKycSubmissions(
     query = query.where('k.status', '=', statusFilter);
   }
 
-  return await query.orderBy('k.created_at', 'desc').execute();
+  const rows = await query.orderBy('k.created_at', 'desc').execute();
+  return rows.map(mapKycRow);
 }
 
 /**
@@ -148,7 +175,7 @@ export async function approveKyc(
   db: Kysely<Database>,
   submissionId: string,
   adminId: string
-): Promise<KycSubmission> {
+): Promise<any> {
   const submission = await db
     .selectFrom('kyc_submissions')
     .selectAll()
@@ -160,7 +187,7 @@ export async function approveKyc(
     throw new BadRequestError(`Cannot approve a submission with status "${submission.status}"`);
   }
 
-  return await db
+  const updated = await db
     .updateTable('kyc_submissions')
     .set({
       status: 'approved',
@@ -171,6 +198,8 @@ export async function approveKyc(
     .where('id', '=', submissionId)
     .returningAll()
     .executeTakeFirstOrThrow();
+
+  return mapKycRow(updated);
 }
 
 /**
@@ -181,7 +210,7 @@ export async function rejectKyc(
   submissionId: string,
   adminId: string,
   reason: string
-): Promise<KycSubmission> {
+): Promise<any> {
   const submission = await db
     .selectFrom('kyc_submissions')
     .selectAll()
@@ -193,15 +222,18 @@ export async function rejectKyc(
     throw new BadRequestError(`Cannot reject a submission with status "${submission.status}"`);
   }
 
-  return await db
+  const updated = await db
     .updateTable('kyc_submissions')
     .set({
       status: 'rejected',
       reviewed_by: adminId,
+      reviewed_at: new Date(),
       rejection_reason: reason || 'Rejected by admin',
       updated_at: new Date(),
     })
     .where('id', '=', submissionId)
     .returningAll()
     .executeTakeFirstOrThrow();
+
+  return mapKycRow(updated);
 }

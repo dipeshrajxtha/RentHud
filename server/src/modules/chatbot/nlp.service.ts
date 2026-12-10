@@ -2,6 +2,8 @@ import { resolveLocationText, type NepalLocation } from './nepal-locations.js';
 
 export type DetectedIntent =
   | 'property_search'
+  | 'rent_evaluation'
+  | 'platform_guidance'
   | 'tenant_satisfaction'
   | 'maintenance_issue'
   | 'financial_difficulty'
@@ -313,6 +315,37 @@ export function detectIntent(text: string): DetectedIntent {
     normalized.includes('living arrangement')
   ) {
     return 'tenant_satisfaction';
+  }
+
+  // Rent evaluation / landlord property pricing inquiry
+  if (
+    normalized.includes('evaluate') ||
+    normalized.includes('valuation') ||
+    normalized.includes('estimate') ||
+    normalized.includes('fair rent') ||
+    normalized.includes('market rate') ||
+    normalized.includes('how much rent') ||
+    normalized.includes('price my property') ||
+    normalized.includes('my property rent') ||
+    normalized.includes('property rent') ||
+    normalized.includes('charge for rent')
+  ) {
+    return 'rent_evaluation';
+  }
+
+  // Platform workflows (KYC, lease signatures, property deletion/listing, disputes, deposits)
+  if (
+    normalized.includes('kyc') ||
+    normalized.includes('verify account') ||
+    normalized.includes('sign lease') ||
+    normalized.includes('signature') ||
+    normalized.includes('list property') ||
+    normalized.includes('delete property') ||
+    normalized.includes('security deposit') ||
+    normalized.includes('notice period') ||
+    normalized.includes('muluki civil code')
+  ) {
+    return 'platform_guidance';
   }
 
   // Property search

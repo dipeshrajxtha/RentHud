@@ -12,7 +12,14 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import NumberFlow from '@number-flow/react';
+import { ModernModal, SpotlightCard } from '@/components/ui';
+import {
+  SpatialBlueprintSvg,
+  WebGLDaylightMesh,
+  LottieStatusBadge,
+} from '@/components/creative';
 import { useAuth } from '@/features/auth/AuthContext';
 import { RentHubLogo } from '@/components/common/RentHubLogo';
 import { tenantService } from '@/features/tenant/tenant.service';
@@ -64,13 +71,12 @@ import {
   Scale,
   Settings,
   Menu,
-  X,
-  Sparkles,
   LogOut,
   Bell,
   Building2,
   AlertTriangle,
   ShieldCheck,
+  ChevronDown,
 } from 'lucide-react';
 
 export type TenantTab =
@@ -95,35 +101,36 @@ interface StatCardProps {
 
 function StatCard({ label, value, sub, icon: Icon, iconBg, iconColor, onClick }: StatCardProps) {
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 transition-all ${
-        onClick ? 'cursor-pointer hover:shadow-md hover:-translate-y-0.5' : ''
-      }`}
+      className="group w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[#2196F3]/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2196F3] focus-visible:ring-offset-2 sm:p-5"
     >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           {label}
         </span>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconBg} ${iconColor}`}>
-          <Icon className="w-5 h-5" />
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${iconBg} ${iconColor}`}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </div>
       </div>
-      <div className="text-2xl font-extrabold text-slate-900 tracking-tight">
-        {value}
+      <div className="font-serif text-2xl font-semibold tabular-nums tracking-tight text-[#0B1B2B] sm:text-[1.7rem]">
+        {typeof value === 'number' ? <NumberFlow value={value} /> : value}
       </div>
-      <div className="text-xs text-slate-500 mt-1">
+      <div className="mt-1 truncate text-xs leading-relaxed text-slate-500">
         {sub}
       </div>
-    </div>
+    </button>
   );
 }
 
 export function TenantDashboard() {
   const { user, accessToken, signOut } = useAuth();
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TenantTab>('discover');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
@@ -170,7 +177,6 @@ export function TenantDashboard() {
   const [isKycModalOpen, setIsKycModalOpen] = useState(false);
   const [kycWarningOpen, setKycWarningOpen] = useState(false);
   const [isRecommendationsOpen, setIsRecommendationsOpen] = useState(false);
-  const [hasAutoOpenedRecs, setHasAutoOpenedRecs] = useState(false);
 
   const loadKyc = useCallback(async () => {
     if (!accessToken) return;
@@ -221,18 +227,6 @@ export function TenantDashboard() {
     (activeLease && activeLease.status === 'active') ||
     leases.some((l) => l.status === 'active')
   );
-
-  // Auto-open recommendations popup on first visit if available AND tenant does not have an active rental
-  useEffect(() => {
-    if (properties.length > 0 && !hasAutoOpenedRecs && !hasActiveRental) {
-      const hasSeen = sessionStorage.getItem('rh_recs_seen');
-      if (!hasSeen) {
-        setIsRecommendationsOpen(true);
-        setHasAutoOpenedRecs(true);
-        sessionStorage.setItem('rh_recs_seen', '1');
-      }
-    }
-  }, [properties, hasAutoOpenedRecs, hasActiveRental]);
 
   // If tenant already rented a house, ensure recommendations popup stays closed
   useEffect(() => {
@@ -346,15 +340,20 @@ export function TenantDashboard() {
     badge?: number;
     badgeVariant?: 'blue' | 'rose' | 'amber' | 'emerald';
   }[] = [
-    { id: 'discover', label: 'Explore Rentals', icon: Compass },
-    { id: 'saved', label: 'Saved Homes', icon: Heart, badge: savedIds.length, badgeVariant: 'rose' },
+    { id: 'discover', label: 'Explore', icon: Compass },
+    { id: 'saved', label: 'Saved', icon: Heart, badge: savedIds.length, badgeVariant: 'rose' },
     { id: 'applications', label: 'Applications', icon: FileText, badge: pendingApps, badgeVariant: 'amber' },
     { id: 'tenancy', label: 'Resident Hub', icon: Home },
     { id: 'payments', label: 'Rent & Payments', icon: CreditCard, badge: pendingPayments, badgeVariant: 'blue' },
     { id: 'maintenance', label: 'Maintenance', icon: Wrench, badge: openMaintenance, badgeVariant: 'amber' },
-    { id: 'disputes', label: 'Legal Disputes', icon: Scale },
+    { id: 'disputes', label: 'Disputes', icon: Scale },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
+
+  const PRIMARY_TAB_IDS: TenantTab[] = ['discover', 'saved', 'applications', 'tenancy', 'payments'];
+  const primaryTabs = NAV_TABS.filter((tab) => PRIMARY_TAB_IDS.includes(tab.id));
+  const secondaryTabs = NAV_TABS.filter((tab) => !PRIMARY_TAB_IDS.includes(tab.id));
+  const activeSecondaryTab = secondaryTabs.find((tab) => tab.id === activeTab);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
@@ -364,34 +363,30 @@ export function TenantDashboard() {
           {/* Left: Brand logo & portal badge */}
           <div className="flex items-center gap-3">
             <RentHubLogo variant="original" className="h-7" />
-            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
-              Tenant Portal
+            <span className="hidden sm:inline-flex items-center rounded-full border border-slate-200 bg-[#F8FAFC] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#132d45]">
+              Resident Portal
             </span>
           </div>
 
-          {/* Center: Live status indicator pill */}
-          <div className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200/70 text-xs text-slate-700 font-medium">
+          {/* Center: current context */}
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 md:flex">
             {activeLease ? (
               <>
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
+                <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
                 <span>
                   Resident at <strong className="text-slate-900">{activeLease.propertyTitle}</strong> ({activeLease.unitIdentifier})
                 </span>
               </>
             ) : (
               <>
-                <Compass className="w-3.5 h-3.5 text-blue-600" />
-                <span>Exploring Rentals in Kathmandu Valley</span>
+                <Compass className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+                <span>Exploring rentals in Kathmandu Valley</span>
               </>
             )}
           </div>
 
-          {/* Right: Quick actions, notifications, user avatar, logout */}
-          <div className="flex items-center gap-3">
-            {/* Pending notifications badge button */}
+          {/* Right: quick actions, profile, sign out */}
+          <div className="flex items-center gap-2 sm:gap-3">
             {totalAlerts > 0 && (
               <button
                 type="button"
@@ -400,83 +395,81 @@ export function TenantDashboard() {
                   else if (openMaintenance > 0) setActiveTab('maintenance');
                   else if (pendingApps > 0) setActiveTab('applications');
                 }}
-                className="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                title={`${totalAlerts} pending actions`}
+                className="relative flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                aria-label={`${totalAlerts} pending action${totalAlerts === 1 ? '' : 's'}`}
               >
-                <Bell className="w-5 h-5 text-slate-600" />
-                <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
-                  {totalAlerts}
+                <Bell className="h-5 w-5" aria-hidden="true" />
+                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white">
+                  {totalAlerts > 9 ? '9+' : totalAlerts}
                 </span>
               </button>
             )}
 
-            {/* User profile pill */}
-            <div
+            <button
+              type="button"
               onClick={() => setActiveTab('settings')}
-              className="flex items-center gap-2.5 pl-2 py-1 pr-3 rounded-full hover:bg-slate-100 cursor-pointer transition-colors"
+              className="flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:pr-3"
+              aria-label="Open profile and settings"
             >
               {user?.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
-                  alt={user.name}
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-500/20"
+                  alt=""
+                  className="h-8 w-8 rounded-full object-cover ring-2 ring-blue-500/20"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-xs">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
                   {user?.name?.[0] ?? 'T'}
                 </div>
               )}
-              <div className="hidden sm:block text-left">
-                <span className="text-xs font-bold text-slate-900 block leading-tight truncate max-w-[120px]">
+              <div className="hidden text-left sm:block">
+                <span className="block max-w-[120px] truncate text-xs font-semibold leading-tight text-slate-900">
                   {user?.name}
                 </span>
-                <span className="text-[10px] text-slate-500 font-medium">Tenant</span>
+                <span className="text-[11px] font-medium text-slate-500">Tenant</span>
               </div>
-            </div>
+            </button>
 
-            {/* Curated Recommendations Trigger — only for tenants actively looking (no active rental) */}
             {!hasActiveRental && (
               <button
                 type="button"
                 onClick={() => setIsRecommendationsOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-indigo-700 bg-gradient-to-r from-blue-50 to-indigo-50 hover:from-blue-100 hover:to-indigo-100 border border-indigo-200/80 rounded-xl transition-all shadow-xs cursor-pointer"
-                title="View Curated Property Recommendations"
+                className="hidden min-h-10 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:inline-flex"
               >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
-                <span className="hidden md:inline">Recommendations</span>
+                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Recommended</span>
               </button>
             )}
 
-            {/* Sign Out Button */}
             <button
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition-all cursor-pointer shadow-xs"
-              title="Sign out of RentHub"
+              className="hidden min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-60 sm:px-3 md:inline-flex"
+              aria-label="Sign out of RentHub"
             >
-              <LogOut className="w-3.5 h-3.5 text-slate-500 hover:text-rose-600 transition-colors" />
-              <span className="hidden sm:inline">{signingOut ? 'Signing out…' : 'Sign Out'}</span>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{signingOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
 
-            {/* Mobile menu toggle */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
-              aria-label="Toggle navigation menu"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 md:hidden"
+              aria-label="Open more sections"
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ── AIRBNB-INSPIRED HORIZONTAL CATEGORY NAVIGATION BAR ────────── */}
-      <nav className="sticky top-16 z-20 bg-white border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 py-2 overflow-x-auto scrollbar-none">
-            {NAV_TABS.map((tab) => {
+      {/* ── PRIMARY NAVIGATION (desktop) ─────────────────────────────────── */}
+      <nav aria-label="Tenant portal sections" className="sticky top-16 z-20 hidden border-b border-slate-200 bg-white shadow-xs md:block">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-1.5 py-2">
+            {primaryTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
 
@@ -485,25 +478,34 @@ export function TenantDashboard() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 font-heading text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2196F3] ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      ? 'text-[#0B1B2B]'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1B2B]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                  <span>{tab.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="tenant-desktop-nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-lg border border-blue-200 bg-blue-50/90"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon className={`relative z-10 h-4 w-4 ${isActive ? 'text-[#1565C0]' : 'text-slate-500'}`} aria-hidden="true" />
+                  <span className="relative z-10">{tab.label}</span>
 
                   {tab.badge !== undefined && tab.badge > 0 && (
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                      className={`relative z-10 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                         isActive
-                          ? 'bg-white text-blue-700'
+                          ? 'bg-[#0B1B2B] text-white'
                           : tab.badgeVariant === 'rose'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                          ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200'
                           : tab.badgeVariant === 'amber'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-blue-50 text-blue-700 border border-blue-200'
+                          ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200'
+                          : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200'
                       }`}
                     >
                       {tab.badge}
@@ -512,65 +514,145 @@ export function TenantDashboard() {
                 </button>
               );
             })}
+
+            <div className="relative ml-auto">
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen((open) => !open)}
+                aria-expanded={moreMenuOpen}
+                aria-haspopup="true"
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  activeSecondaryTab
+                    ? 'bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span>{activeSecondaryTab ? activeSecondaryTab.label : 'More'}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+
+              {moreMenuOpen && (
+                <>
+                  <button
+                    type="button"
+                    className="fixed inset-0 z-30 cursor-default"
+                    tabIndex={-1}
+                    aria-label="Close more menu"
+                    onClick={() => setMoreMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                    {secondaryTabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const isActive = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setMoreMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                            isActive
+                              ? 'bg-blue-50 text-blue-800'
+                              : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Icon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                            {tab.label}
+                          </span>
+                          {tab.badge !== undefined && tab.badge > 0 && (
+                            <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
+                              {tab.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </nav>
 
-      {/* ── MOBILE SLIDE-DOWN DRAWER ─────────────────────────────────────── */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-white border-b border-slate-200 z-20 px-4 py-3 space-y-1"
+      {/* ── MOBILE "MORE" SHEET ──────────────────────────────────────────── */}
+      <ModernModal
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        title="More sections"
+        subtitle="Applications, maintenance, disputes, and account settings"
+        maxWidth="md"
+        footer={
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="flex w-full min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
           >
-            {NAV_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold ${
-                    isActive
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4" />
-                    <span>{tab.label}</span>
-                  </div>
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-800">
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
+        }
+      >
+        <div className="space-y-1">
+          {NAV_TABS.filter(
+            (tab) => !['discover', 'saved', 'tenancy', 'payments'].includes(tab.id)
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setMobileMenuOpen(false);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  isActive ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {tab.label}
+                </span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </ModernModal>
 
       {/* ── LOADING PROGRESS SHIMMER ────────────────────────────────────── */}
       {isLoading && (
-        <div className="h-0.5 bg-slate-200 overflow-hidden">
-          <motion.div
-            className="h-full bg-blue-600"
-            initial={{ x: '-100%' }}
-            animate={{ x: '100%' }}
-            transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
-          />
+        <div
+          className="h-0.5 overflow-hidden bg-slate-200"
+          role="progressbar"
+          aria-label="Loading dashboard data"
+        >
+          {reduceMotion ? (
+            <div className="h-full w-1/3 bg-blue-600" />
+          ) : (
+            <motion.div
+              className="h-full bg-blue-600"
+              initial={{ x: '-100%' }}
+              animate={{ x: '100%' }}
+              transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
+            />
+          )}
         </div>
       )}
 
       {/* ── MAIN CONTENT WORKSPACE ───────────────────────────────────────── */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-8 lg:px-8">
         {/* KYC Verification Status Banner */}
         <KycStatusBanner
           kycStatus={myKyc ? myKyc.status : 'none'}
@@ -620,37 +702,34 @@ export function TenantDashboard() {
           </div>
         )}
 
-        {/* PERSONALIZATION BANNER (Only if questionnaire completed AND tenant does not have an active rental) */}
+        {/* Personalization note (user-initiated actions only) */}
         {activeTab === 'discover' && userPreferences && !hasActiveRental && (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                <Sparkles className="w-5 h-5" />
+          <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                <Compass className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-900">
-                  Customized feed for {userPreferences.householdSize} · {userPreferences.budgetBracket}
-                </h4>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Prioritizing {userPreferences.priorityAmenities.length} chosen amenities in Kathmandu Valley
+                <h2 className="text-sm font-semibold text-slate-900">Your feed follows your saved preferences</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                  Homes that match your budget, household, and priority amenities appear first. You can change these any time.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 self-start sm:self-center">
+            <div className="flex shrink-0 items-center gap-3 pl-12 sm:pl-0">
               <button
                 type="button"
                 onClick={() => setIsRecommendationsOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+                className="btn-secondary btn-sm"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>View Recommendations</span>
+                View matches
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+                className="text-xs font-semibold text-blue-800 underline decoration-blue-300 underline-offset-2 hover:text-blue-900"
               >
-                Preferences →
+                Edit preferences
               </button>
             </div>
           </div>
@@ -668,6 +747,54 @@ export function TenantDashboard() {
             {/* 1. DISCOVER / EXPLORE TAB */}
             {activeTab === 'discover' && (
               <div className="space-y-6">
+                {/* Editorial Spatial Discovery Hero */}
+                <SpotlightCard className="overflow-hidden border-slate-200 p-0">
+                  <div className="relative px-5 py-6 sm:px-7 sm:py-7">
+                    <WebGLDaylightMesh intensity={0.42} />
+                    <div className="relative z-10 grid gap-6 lg:grid-cols-12 lg:items-center">
+                      <div className="space-y-3 lg:col-span-7">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <LottieStatusBadge label="Live PostGIS Registry" />
+                          <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-slate-500">
+                            Kathmandu · Lalitpur · Bhaktapur
+                          </span>
+                        </div>
+                        <h1 className="font-serif text-2xl font-semibold leading-tight tracking-tight text-[#0B1B2B] sm:text-3xl">
+                          Verified homes ready for long-term living.
+                        </h1>
+                        <p className="max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                          Browse properties inspected against ownership deeds, indexed by live PostGIS proximity, and governed under Muluki Civil Code 2074 lease protections.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {(['All', 'Kathmandu', 'Lalitpur', 'Bhaktapur'] as const).map((cityName) => {
+                            const selected = (filters.city || 'All') === cityName;
+                            return (
+                              <button
+                                key={cityName}
+                                type="button"
+                                onClick={() => setFilters((prev) => ({ ...prev, city: cityName }))}
+                                className={`rounded-lg border px-3 py-1.5 font-heading text-xs font-semibold transition-colors ${
+                                  selected
+                                    ? 'border-[#0B1B2B] bg-[#0B1B2B] text-white'
+                                    : 'border-slate-200 bg-white/90 text-[#132d45] hover:border-[#2196F3] hover:text-[#1565C0]'
+                                }`}
+                              >
+                                {cityName === 'All' ? 'All Valley' : cityName}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="hidden lg:block lg:col-span-5">
+                        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white/95 p-2 shadow-xs">
+                          <SpatialBlueprintSvg className="h-36 w-full" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </SpotlightCard>
+
                 <PropertySearchBar
                   filters={filters}
                   onChange={(updated) => setFilters((prev) => ({ ...prev, ...updated }))}
@@ -680,10 +807,10 @@ export function TenantDashboard() {
                 {/* Results count header */}
                 <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
                   <span>
-                    Showing <strong className="text-slate-900 font-bold">{properties.length}</strong> rental homes
-                    {filters.city && filters.city !== 'All' ? ` in ${filters.city}` : ' in Kathmandu Valley'}
+                    Showing <strong className="font-mono text-[#0B1B2B] font-bold">{properties.length}</strong> verified listings
+                    {filters.city && filters.city !== 'All' ? ` in ${filters.city}` : ' across Kathmandu Valley'}
                   </span>
-                  <span>All prices listed in NPR</span>
+                  <span className="font-mono text-[11px]">Transparent NPR Monthly Rates</span>
                 </div>
 
                 {/* View Mode: Map / Split / Grid */}
@@ -757,32 +884,29 @@ export function TenantDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-8">
-                    {/* 🌟 SURVEY MATCH RECOMMENDATIONS */}
+                    {/* Recommended matches */}
                     {recommendedProperties.length > 0 && (
-                      <div className="bg-gradient-to-br from-amber-50/80 via-orange-50/40 to-white rounded-3xl border border-amber-200/90 p-5 sm:p-6 space-y-4 shadow-xs">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <section className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/50 p-5 sm:p-6">
+                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
-                              <Sparkles className="w-5 h-5" />
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                              <Compass className="h-5 w-5" aria-hidden="true" />
                             </div>
                             <div>
-                              <h3 className="text-base font-display font-bold text-slate-900 flex items-center gap-2">
-                                <span>Recommended for You</span>
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                  Top Survey Matches
-                                </span>
-                              </h3>
-                              <p className="text-xs text-slate-600 mt-0.5">
-                                Verified homes matched to your onboarding preferences ({userPreferences?.householdSize}, {userPreferences?.budgetBracket}).
+                              <h2 className="font-display text-base font-bold text-slate-950">
+                                Recommended for your preferences
+                              </h2>
+                              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                                Verified homes ordered by how well they match the choices you saved.
                               </p>
                             </div>
                           </div>
-                          <span className="text-xs font-semibold text-amber-800 bg-amber-100/90 px-3 py-1 rounded-full self-start sm:self-center">
-                            {recommendedProperties.length} {recommendedProperties.length === 1 ? 'property' : 'properties'}
+                          <span className="self-start rounded-full border border-blue-200 bg-white px-3 py-1 text-xs font-semibold text-blue-800 sm:self-center">
+                            {recommendedProperties.length} {recommendedProperties.length === 1 ? 'home' : 'homes'}
                           </span>
                         </div>
 
-                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                           {recommendedProperties.map((property) => (
                             <PropertyCard
                               key={`rec-${property.id}`}
@@ -795,7 +919,7 @@ export function TenantDashboard() {
                             />
                           ))}
                         </div>
-                      </div>
+                      </section>
                     )}
 
                     <div>
@@ -909,14 +1033,16 @@ export function TenantDashboard() {
         </AnimatePresence>
       </main>
 
-      {/* ── MOBILE BOTTOM THUMB NAVIGATION (Fixed at bottom on phones) ─── */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 py-2 px-3 flex items-center justify-around shadow-md">
+      {/* ── MOBILE BOTTOM NAVIGATION ─────────────────────────────────────── */}
+      <nav
+        aria-label="Tenant quick navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-4px_20px_-12px_rgba(15,23,42,0.25)] backdrop-blur md:hidden"
+      >
         {[
           { id: 'discover' as TenantTab, label: 'Explore', icon: Compass },
           { id: 'saved' as TenantTab, label: 'Saved', icon: Heart, badge: savedIds.length },
           { id: 'tenancy' as TenantTab, label: 'Resident', icon: Home },
-          { id: 'payments' as TenantTab, label: 'Pay Rent', icon: CreditCard, badge: pendingPayments },
-          { id: 'maintenance' as TenantTab, label: 'Repairs', icon: Wrench, badge: openMaintenance },
+          { id: 'payments' as TenantTab, label: 'Pay rent', icon: CreditCard, badge: pendingPayments },
         ].map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -925,20 +1051,35 @@ export function TenantDashboard() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl relative transition-colors ${
-                isActive ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800'
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex min-w-14 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                isActive ? 'font-bold text-blue-700' : 'font-medium text-slate-500 hover:text-slate-800'
               }`}
             >
               {item.badge !== undefined && item.badge > 0 && (
-                <span className="absolute top-0 right-2 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
-                  {item.badge}
+                <span className="absolute right-1 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white">
+                  {item.badge > 9 ? '9+' : item.badge}
                 </span>
               )}
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] leading-tight">{item.label}</span>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span className="leading-tight">{item.label}</span>
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-expanded={mobileMenuOpen}
+          className={`flex min-w-14 flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            !['discover', 'saved', 'tenancy', 'payments'].includes(activeTab)
+              ? 'font-bold text-blue-700'
+              : 'font-medium text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+          <span className="leading-tight">More</span>
+        </button>
       </nav>
 
       {/* ── ALL MODALS ──────────────────────────────────────────────────── */}
@@ -983,74 +1124,69 @@ export function TenantDashboard() {
       )}
 
       {/* ── Active Tenancy Concurrent Application Warning Modal ─── */}
-      <AnimatePresence>
-        {activeTenancyWarning && activeLease && (
-          <div className="fixed inset-0 z-50 overflow-y-auto modal-overlay flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 14 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 14 }}
-              className="relative w-full max-w-md bg-white rounded-3xl border border-amber-200 shadow-2xl p-6 sm:p-7 space-y-5"
+      <ModernModal
+        isOpen={Boolean(activeTenancyWarning && activeLease)}
+        onClose={() => setActiveTenancyWarning(false)}
+        maxWidth="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-lg font-bold text-slate-950">
+              Active tenancy in progress
+            </span>
+          </div>
+        }
+        subtitle="Muluki Civil Code 2074 (§§ 379–403) · single primary tenancy rule"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveTenancyWarning(false)}
+              className="btn-secondary justify-center"
             >
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-6 h-6" />
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTenancyWarning(false);
+                setActiveTab('tenancy');
+              }}
+              className="btn-primary justify-center"
+            >
+              <Home className="h-4 w-4" aria-hidden="true" />
+              Go to Resident Hub
+            </button>
+          </>
+        }
+      >
+        {activeLease && (
+          <div className="space-y-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4">
+              <p className="font-medium leading-relaxed text-amber-950">
+                You already have an active, binding lease in Kathmandu Valley. Under Nepal tenancy regulations and RentHub policy, you cannot hold concurrent residential leases without terminating your existing tenancy.
+              </p>
+              <div className="space-y-1 border-t border-amber-200 pt-2 text-[11px] text-amber-900">
+                <div>
+                  <strong>Current home:</strong> {activeLease.propertyTitle} ({activeLease.unitIdentifier})
                 </div>
                 <div>
-                  <h3 className="text-base font-display font-bold text-slate-900">
-                    Active Tenancy In Progress
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Muluki Civil Code 2074 (§§ 379–403) &middot; Single Primary Tenancy Rule
-                  </p>
+                  <strong>Monthly rent:</strong> NPR {activeLease.agreedMonthlyRent.toLocaleString()} per month
+                </div>
+                <div>
+                  <strong>Landlord:</strong> {activeLease.landlordName}
                 </div>
               </div>
+            </div>
 
-              <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2">
-                <p className="text-amber-950 font-medium leading-relaxed">
-                  You already have an active, binding lease in Kathmandu Valley. Under Nepal tenancy regulations and RentHub policy, you cannot hold concurrent residential leases without terminating your existing tenancy.
-                </p>
-                <div className="pt-2 border-t border-amber-200/80 text-[11px] text-amber-900 space-y-1">
-                  <div>
-                    <strong>Current Home:</strong> {activeLease.propertyTitle} ({activeLease.unitIdentifier})
-                  </div>
-                  <div>
-                    <strong>Monthly Rent:</strong> NPR {activeLease.agreedMonthlyRent.toLocaleString()} / mo
-                  </div>
-                  <div>
-                    <strong>Landlord:</strong> {activeLease.landlordName}
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                To lease a new property, please first submit an Early Termination request in your Resident Hub or coordinate with your landlord.
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTenancyWarning(false);
-                    setActiveTab('tenancy');
-                  }}
-                  className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>Go to Resident Hub</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTenancyWarning(false)}
-                  className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
+            <p className="text-[11px] leading-relaxed text-slate-600">
+              To lease a new property, please first submit an early termination request in your Resident Hub or coordinate with your landlord.
+            </p>
           </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
       {isEarlyTerminationModalOpen && (
         <EarlyTerminationModal
           lease={activeLease}
@@ -1106,64 +1242,57 @@ export function TenantDashboard() {
       />
 
       {/* ── KYC Unverified Application Guard Modal ── */}
-      <AnimatePresence>
-        {kycWarningOpen && (
-          <div className="fixed inset-0 z-50 overflow-y-auto modal-overlay flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 14 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 14 }}
-              className="relative w-full max-w-md bg-white rounded-3xl border border-blue-200 shadow-2xl p-6 sm:p-7 space-y-5"
-            >
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-display font-bold text-slate-900">
-                    KYC Verification Required
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Muluki Civil Code 2074 &middot; Verified Tenant Trust Policy
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-xs space-y-2">
-                <p className="text-blue-950 font-medium leading-relaxed">
-                  To protect landlords and ensure safe tenancies across Kathmandu Valley, RentHub requires identity verification before applying for rental properties.
-                </p>
-                <div className="pt-2 border-t border-blue-200/80 text-[11px] text-blue-900 space-y-1">
-                  <div>✓ Upload front & back of citizenship certificate</div>
-                  <div>✓ Upload recent police clearance report</div>
-                  <div>✓ Fast admin verification within 24 hours</div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKycWarningOpen(false);
-                    setIsKycModalOpen(true);
-                  }}
-                  className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Verify Identity Now</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setKycWarningOpen(false)}
-                  className="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
+      <ModernModal
+        isOpen={kycWarningOpen}
+        onClose={() => setKycWarningOpen(false)}
+        maxWidth="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-lg font-bold text-slate-950">
+              Identity verification required
+            </span>
           </div>
-        )}
-      </AnimatePresence>
+        }
+        subtitle="Muluki Civil Code 2074 · verified tenant trust policy"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setKycWarningOpen(false)}
+              className="btn-secondary justify-center"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setKycWarningOpen(false);
+                setIsKycModalOpen(true);
+              }}
+              className="btn-primary justify-center"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Verify identity
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <p className="font-medium leading-relaxed text-blue-950">
+              To protect landlords and ensure safe tenancies across Kathmandu Valley, RentHub requires identity verification before applying for rental properties.
+            </p>
+            <ul className="space-y-1 border-t border-blue-200 pt-2 text-[11px] text-blue-900">
+              <li>Upload the front and back of your citizenship certificate</li>
+              <li>Upload a recent police clearance report</li>
+              <li>Admin verification is usually completed within 24 hours</li>
+            </ul>
+          </div>
+        </div>
+      </ModernModal>
 
       {/* ── Event-Search Style Recommended Properties Popup (only for prospective tenants without active rental) ── */}
       {!hasActiveRental && (

@@ -25,7 +25,6 @@ import {
   Upload,
   Edit2,
   Save,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   FileText,
@@ -259,8 +258,8 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
   if (loadingProfile) {
     return (
       <div className="space-y-4 max-w-4xl mx-auto">
-        <div className="h-28 rounded-3xl bg-white border border-slate-200 animate-pulse" />
-        <div className="h-64 rounded-3xl bg-white border border-slate-200 animate-pulse" />
+        <div className="h-28 rounded-xl border border-slate-200 bg-white" />
+        <div className="h-64 rounded-xl border border-slate-200 bg-white" />
       </div>
     );
   }
@@ -279,15 +278,16 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
       {/* ── 1. Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-blue-50 border border-blue-200 text-blue-700">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            Landlord Compliance & Settlements
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Landlord compliance and settlements
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Settings & Asset Verification
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+            Settings and asset verification
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Manage your verified landlord profile, Lalpurja title deeds, and automated rent clearance accounts
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Manage your verified landlord profile, Lalpurja title deeds, and automated rent
+            clearance accounts.
           </p>
         </div>
 
@@ -344,7 +344,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                       className="w-16 h-16 rounded-2xl object-cover ring-2 ring-blue-500/20 shadow-xs"
                     />
                   ) : (
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-md">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-blue-700 text-2xl font-bold text-white">
                       {profile?.name?.[0]?.toUpperCase() ?? 'L'}
                     </div>
                   )}
@@ -387,7 +387,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                       required
                       value={profileForm.name}
                       onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))}
-                      leftIcon={<User className="w-4 h-4 text-slate-400" />}
+                      leftIcon={<User className="w-4 h-4 text-slate-500" />}
                     />
                     <FormInput
                       label="Primary Contact Mobile Number"
@@ -396,13 +396,13 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                       value={profileForm.phone}
                       onChange={(e) => setProfileForm((f) => ({ ...f, phone: e.target.value }))}
                       placeholder="+977 98XXXXXXXX"
-                      leftIcon={<Phone className="w-4 h-4 text-slate-400" />}
+                      leftIcon={<Phone className="w-4 h-4 text-slate-500" />}
                     />
                     <FormInput
                       label="Correspondence / Office Address in Kathmandu"
                       value={profileForm.officeAddress}
                       onChange={(e) => setProfileForm((f) => ({ ...f, officeAddress: e.target.value }))}
-                      leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+                      leftIcon={<MapPin className="w-4 h-4 text-slate-500" />}
                     />
                     <FormSelect
                       label="Tenancy Application Response Commitment"
@@ -414,7 +414,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                         { value: 'Within 12 hours', label: 'Within 12 hours' },
                         { value: 'Within 24 hours', label: 'Within 24 hours' },
                       ]}
-                      leftIcon={<Clock className="w-4 h-4 text-slate-400" />}
+                      leftIcon={<Clock className="w-4 h-4 text-slate-500" />}
                     />
                   </div>
 
@@ -442,7 +442,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
               ) : (
                 <div className="grid sm:grid-cols-3 gap-3.5 text-xs">
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                    <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">
                       Registered Phone
                     </span>
                     <strong className="text-slate-900 font-bold block">{profileForm.phone}</strong>
@@ -450,7 +450,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                    <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">
                       Host Address
                     </span>
                     <strong className="text-slate-900 font-bold block">{profileForm.officeAddress}</strong>
@@ -458,7 +458,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   </div>
 
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                    <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">
                       Tenant Response SLA
                     </span>
                     <strong className="text-slate-900 font-bold block">{profileForm.responseTime}</strong>
@@ -603,7 +603,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   value={payoutForm.bankCode}
                   onChange={(e) => setPayoutForm((f) => ({ ...f, bankCode: e.target.value }))}
                   options={PAYOUT_BANKS.map((b) => ({ value: b.code, label: b.name }))}
-                  leftIcon={<Building className="w-4 h-4 text-slate-400" />}
+                  leftIcon={<Building className="w-4 h-4 text-slate-500" />}
                 />
 
                 <FormInput
@@ -613,7 +613,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   value={payoutForm.accountNumber}
                   onChange={(e) => setPayoutForm((f) => ({ ...f, accountNumber: e.target.value }))}
                   placeholder="01201017500123"
-                  leftIcon={<CreditCard className="w-4 h-4 text-slate-400" />}
+                  leftIcon={<CreditCard className="w-4 h-4 text-slate-500" />}
                 />
 
                 <FormInput
@@ -622,7 +622,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   required
                   value={payoutForm.accountName}
                   onChange={(e) => setPayoutForm((f) => ({ ...f, accountName: e.target.value }))}
-                  leftIcon={<User className="w-4 h-4 text-slate-400" />}
+                  leftIcon={<User className="w-4 h-4 text-slate-500" />}
                 />
 
                 <FormInput
@@ -630,7 +630,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
                   type="text"
                   value={payoutForm.branchName}
                   onChange={(e) => setPayoutForm((f) => ({ ...f, branchName: e.target.value }))}
-                  leftIcon={<MapPin className="w-4 h-4 text-slate-400" />}
+                  leftIcon={<MapPin className="w-4 h-4 text-slate-500" />}
                 />
               </div>
 
@@ -663,7 +663,7 @@ export function LandlordSettingsView({ accessToken, showToast }: LandlordSetting
 
               {/* Save Button */}
               <div className="pt-2 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-500">
                   Rent payouts are disbursed within 24 hours of tenant clearance
                 </span>
                 <ShimmerButton

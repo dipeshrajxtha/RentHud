@@ -217,7 +217,7 @@ export class ChatbotService {
     } catch (err) {
       console.warn('[Chatbot] getUserContext failed during createConversation (non-fatal):', err);
     }
-    let initialGreeting = `Hello! I am your RentHub AI Assistant. I can help you discover ideal rental properties across Nepal or assist with your tenancy.`;
+    let initialGreeting = `Hello! I am the RentHub Assistant. I can help you discover verified properties, evaluate fair market rents in Nepal, or assist with your tenancy.`;
 
     if (userContext?.activeTenancy) {
       initialGreeting = `Namaste ${userContext.userName}! I am your RentHub Assistant. I see you are currently residing at **${userContext.activeTenancy.propertyTitle} (${userContext.activeTenancy.unitIdentifier})**.\n\nHow can I support your tenancy today?`;

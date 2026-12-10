@@ -8,14 +8,14 @@
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   Wrench, AlertTriangle, Clock, CheckCircle2,
   User, Building,
   Zap, Droplets, Wind, Lock,
-  X, ArrowRight, Sparkles, Check,
+  ArrowRight, Check,
 } from 'lucide-react';
-import { ShimmerButton, StatusPill, FormInput, FormTextarea } from '@/components/ui';
+import { ShimmerButton, StatusPill, FormInput, FormTextarea, ModernModal } from '@/components/ui';
 import type { StatusPillVariant } from '@/components/ui';
 import type { LandlordMaintenanceTicket } from '@/types/landlord';
 
@@ -147,19 +147,31 @@ export function MaintenanceBoardView({ tickets, showToast, onUpdateTicket }: Mai
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Editorial SLA Work Order Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-rose-50 border border-rose-200 text-rose-700 font-display">
-            <Sparkles className="w-3.5 h-3.5 text-rose-600" />
-            Property Facility SLA
+          <div className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Property Facility SLA</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-display">
-            Maintenance & Work Orders
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Maintenance &amp; work orders
           </h1>
-          <p className="text-sm mt-1 text-slate-500">
-            {openCount} active request(s){emergencyCount > 0 && <span className="text-rose-600 font-semibold"> · {emergencyCount} emergency</span>}
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            {openCount} active work order(s)
+            {emergencyCount > 0 && (
+              <span className="font-semibold text-rose-700"> · {emergencyCount} emergency dispatch</span>
+            )}
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 font-semibold text-[#0B1B2B]">
+            Total: {localTickets.length}
+          </span>
+          <span className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-[#1565C0]">
+            Open: {openCount}
+          </span>
         </div>
       </div>
 
@@ -201,7 +213,7 @@ export function MaintenanceBoardView({ tickets, showToast, onUpdateTicket }: Mai
       {/* Ticket list */}
       {filtered.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl text-center py-20 px-6">
-          <Wrench className="w-12 h-12 text-slate-400 mx-auto mb-3" />
+          <Wrench className="w-12 h-12 text-slate-500 mx-auto mb-3" />
           <p className="font-semibold text-base text-slate-800 font-display">
             No maintenance work orders found
           </p>
@@ -212,19 +224,21 @@ export function MaintenanceBoardView({ tickets, showToast, onUpdateTicket }: Mai
       ) : (
         <div className="space-y-3">
           {filtered.map((ticket) => {
-            const urgCfg = URGENCY_CONFIG[ticket.urgency];
-            const staCfg = STATUS_CONFIG[ticket.status];
+            const safeUrgency = (ticket.urgency === ('Medium' as any) ? 'Normal' : ticket.urgency) as LandlordMaintenanceTicket['urgency'];
+            const urgCfg = URGENCY_CONFIG[safeUrgency] ?? URGENCY_CONFIG.Normal;
+            const staCfg = STATUS_CONFIG[ticket.status] ?? STATUS_CONFIG.Reported;
             const CatIcon = CATEGORY_ICONS[ticket.category] ?? Wrench;
+            const createdParsed = ticket.createdAt ? new Date(ticket.createdAt) : null;
+            const scheduledParsed = ticket.scheduledDate ? new Date(ticket.scheduledDate) : null;
 
             return (
-              <motion.div
+              <motion.article
                 key={ticket.id}
                 layout
-                className="bg-white border border-slate-200 rounded-2xl overflow-hidden cursor-pointer shadow-xs hover:shadow-md hover:border-slate-300 transition-all"
-                onClick={() => openDetail(ticket)}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300"
               >
                 {/* Urgency accent bar */}
-                <div className={`h-1 w-full ${urgCfg.dot}`} />
+                <div className={`h-1 w-full ${urgCfg.dot}`} aria-hidden="true" />
                 <div className="p-5 flex items-start gap-4">
                   <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-blue-50 border border-blue-100 text-blue-600">
                     <CatIcon className="w-5 h-5" />
@@ -258,100 +272,112 @@ export function MaintenanceBoardView({ tickets, showToast, onUpdateTicket }: Mai
                       </span>
                       <span className="flex items-center gap-1.5 text-xs text-slate-500">
                         <Clock className="w-3.5 h-3.5 text-blue-600" />
-                        {new Date(ticket.createdAt).toLocaleDateString()}
+                        {createdParsed && !Number.isNaN(createdParsed.getTime())
+                          ? createdParsed.toLocaleDateString()
+                          : 'Recently'}
                       </span>
                     </div>
                     {ticket.assignedContractor && (
                       <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200/80 rounded-lg px-2.5 py-1 mt-2 font-medium inline-flex items-center gap-1.5">
                         <Wrench className="w-3 h-3 text-blue-600" />
                         Contractor: <strong className="text-blue-950 font-semibold">{ticket.assignedContractor}</strong>
-                        {ticket.scheduledDate && ` · Scheduled: ${new Date(ticket.scheduledDate).toLocaleDateString()}`}
+                        {scheduledParsed &&
+                          !Number.isNaN(scheduledParsed.getTime()) &&
+                          ` · Scheduled: ${scheduledParsed.toLocaleDateString()}`}
                       </p>
                     )}
                   </div>
-                  <div className="shrink-0 flex items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    <ShimmerButton
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openDetail(ticket)}
+                    >
+                      Details
+                    </ShimmerButton>
                     {ticket.status !== 'Resolved' && (
                       <ShimmerButton
                         variant="outline"
                         size="sm"
-                        onClick={(e) => { e.stopPropagation(); handleAdvanceStatus(ticket.id); }}
-                        rightIcon={<ArrowRight className="w-3 h-3" />}
+                        onClick={() => handleAdvanceStatus(ticket.id)}
+                        rightIcon={<ArrowRight className="h-3 w-3" aria-hidden="true" />}
                       >
                         Advance
                       </ShimmerButton>
                     )}
                     {ticket.status === 'Resolved' && (
-                      <span className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-                        <CheckCircle2 className="w-5 h-5" />
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                       </span>
                     )}
                   </div>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
         </div>
       )}
 
-      {/* ── Slide-Over Detail Modal ───────────────────────────────────────── */}
-      <AnimatePresence>
-        {selected && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 modal-overlay"
-              onClick={() => setSelected(null)}
-            />
-            <motion.div
-              initial={{ opacity: 0, x: '100%' }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col overflow-hidden"
-            >
-              <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/75 flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 font-display">
-                    Work Order Details
-                  </h2>
-                  <p className="text-xs text-slate-500">{selected.category} · {selected.urgency}</p>
-                </div>
+      {/* ── Work order detail dialog ─────────────────────────────────────── */}
+      <ModernModal
+        isOpen={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        maxWidth="md"
+        title={
+          <span className="font-display text-lg font-bold text-slate-950">Work order details</span>
+        }
+        subtitle={selected ? `${selected.category} · ${selected.urgency}` : undefined}
+        footer={
+          selected ? (
+            <>
+              <button type="button" onClick={() => setSelected(null)} className="btn-secondary justify-center">
+                Close
+              </button>
+              {selected.status !== 'Resolved' && (
                 <ShimmerButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelected(null)}
-                  className="px-2"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    handleAdvanceStatus(selected.id);
+                    setSelected(null);
+                  }}
+                  rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
                 >
-                  <X className="w-5 h-5" />
+                  Advance status
                 </ShimmerButton>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              )}
+              <ShimmerButton variant="primary" size="md" onClick={handleSaveDetail}>
+                Save dispatch
+              </ShimmerButton>
+            </>
+          ) : undefined
+        }
+      >
+        {selected && (
+          <div className="space-y-5">
                 {/* Status stepper */}
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3 font-display">Resolution Pipeline</p>
+                  <p className="mb-3 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-600">Resolution pipeline</p>
                   <div className="flex items-center gap-1">
                     {STATUS_PIPELINE.map((step, idx) => {
                       const isActive = selected.status === step;
                       const isDone = STATUS_PIPELINE.indexOf(selected.status) > idx;
                       return (
                         <React.Fragment key={step}>
-                          <div className="flex flex-col items-center flex-1">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                              isDone ? 'bg-emerald-600 text-white' :
-                              isActive ? 'bg-blue-600 text-white shadow-sm' :
-                              'bg-slate-100 text-slate-400 border border-slate-200'
+                          <div className="flex flex-1 flex-col items-center">
+                            <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${
+                              isDone ? 'bg-emerald-700 text-white' :
+                              isActive ? 'bg-blue-700 text-white' :
+                              'border border-slate-200 bg-slate-100 text-slate-600'
                             }`}>
-                              {isDone ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : idx + 1}
+                              {isDone ? <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" /> : idx + 1}
                             </div>
-                            <span className={`text-[10px] mt-1.5 text-center font-medium ${isActive ? 'text-blue-600 font-bold' : 'text-slate-500'}`}>
+                            <span className={`mt-1.5 text-center text-[11px] font-medium ${isActive ? 'font-semibold text-blue-800' : 'text-slate-600'}`}>
                               {step}
                             </span>
                           </div>
                           {idx < STATUS_PIPELINE.length - 1 && (
-                            <div className={`h-0.5 flex-1 ${isDone ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                            <div className={`h-0.5 flex-1 ${isDone ? 'bg-emerald-600' : 'bg-slate-200'}`} aria-hidden="true" />
                           )}
                         </React.Fragment>
                       );
@@ -361,67 +387,43 @@ export function MaintenanceBoardView({ tickets, showToast, onUpdateTicket }: Mai
 
                 {/* Description */}
                 <div>
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 font-display">Tenant Issue Description</p>
-                  <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                  <p className="mb-2 font-display text-[11px] font-semibold uppercase tracking-wider text-slate-600">Tenant issue description</p>
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-700">
                     {selected.description}
                   </p>
                 </div>
 
                 {/* Contractor assignment */}
                 <FormInput
-                  label="Assign Technician / Contractor"
+                  label="Assign technician or contractor"
                   type="text"
                   value={contractorInput}
                   onChange={(e) => setContractorInput(e.target.value)}
                   placeholder="e.g. Bijay Electricals, Ram Plumber"
-                  leftIcon={<User className="w-4 h-4" />}
+                  leftIcon={<User className="h-4 w-4" aria-hidden="true" />}
                 />
 
                 {/* Schedule date */}
                 <FormInput
-                  label="Inspection / Repair Date"
+                  label="Inspection or repair date"
                   type="date"
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  leftIcon={<Clock className="w-4 h-4" />}
+                  leftIcon={<Clock className="h-4 w-4" aria-hidden="true" />}
                 />
 
                 {/* Landlord notes */}
                 <FormTextarea
-                  label="Landlord Internal Resolution Notes"
+                  label="Landlord internal resolution notes"
                   rows={3}
                   maxChars={500}
                   value={landlordNotes}
                   onChange={(e) => setLandlordNotes(e.target.value)}
                   placeholder="Document parts replaced, contractor invoices, or follow-up notes…"
                 />
-              </div>
-
-              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/75 flex gap-3">
-                {selected.status !== 'Resolved' && (
-                  <ShimmerButton
-                    variant="secondary"
-                    size="md"
-                    onClick={() => { handleAdvanceStatus(selected.id); setSelected(null); }}
-                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                    className="flex-1"
-                  >
-                    Advance Status
-                  </ShimmerButton>
-                )}
-                <ShimmerButton
-                  variant="primary"
-                  size="md"
-                  onClick={handleSaveDetail}
-                  className="flex-1"
-                >
-                  Save Dispatch
-                </ShimmerButton>
-              </div>
-            </motion.div>
-          </>
+          </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
     </div>
   );
 }

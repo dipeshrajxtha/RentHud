@@ -333,11 +333,11 @@ export function PropertyMapView({
                         alt={property.title}
                         className="w-full h-full object-cover"
                       />
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/80 backdrop-blur-xs text-[10px] font-bold text-white">
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/80 backdrop-blur-xs text-[11px] font-bold text-white">
                         {property.availableUnitsCount} available
                       </span>
                       {distKm !== null && radiusKm > 0 && distKm <= radiusKm && (
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-xs text-[10px] font-bold text-white flex items-center gap-1 shadow-xs">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-rose-600/90 backdrop-blur-xs text-[11px] font-bold text-white flex items-center gap-1 shadow-xs">
                           <img src={locationPlaceholderPin} alt="pin" className="w-2.5 h-3 object-contain invert brightness-200" />
                           <span>Within {radiusKm} km ({distKm} km away)</span>
                         </span>
@@ -350,7 +350,7 @@ export function PropertyMapView({
                         {property.title}
                       </h4>
                       <p className="text-[11px] text-slate-500 line-clamp-1 flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                        <MapPin className="w-3 h-3 text-slate-500 shrink-0" />
                         <span>{property.address}, {property.city}</span>
                       </p>
                     </div>

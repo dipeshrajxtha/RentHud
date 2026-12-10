@@ -10,11 +10,10 @@
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   Clock, CheckCircle2, XCircle, AlertTriangle,
   User, Calendar, DollarSign, Pen, ChevronDown, ChevronUp,
-  ShieldAlert, Building2, X, Upload, Fingerprint, Trash2, PenTool,
+  ShieldAlert, Building2, Fingerprint, Trash2,
 } from 'lucide-react';
 import type { LandlordLease, TenancyStatus } from '@/types/landlord';
 import {
@@ -23,6 +22,8 @@ import {
   FilterTabs,
   FormSelect,
   FormTextarea,
+  ModernModal,
+  SignaturePad,
 } from '@/components/ui';
 import type { StatusPillVariant } from '@/components/ui';
 
@@ -97,18 +98,14 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
   const [isProcessing, setIsProcessing] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const sigInputRef = React.useRef<HTMLInputElement>(null);
   const bioInputRef = React.useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    type: 'signature' | 'biometric'
-  ) => {
+  const handleBiometricUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setUploadError('Please select a valid image file (PNG/JPEG).');
+      setUploadError('Please select a valid image file (PNG/JPEG/WebP).');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -119,12 +116,7 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
     setUploadError(null);
     const reader = new FileReader();
     reader.onload = () => {
-      const result = reader.result as string;
-      if (type === 'signature') {
-        setSignatureData(result);
-      } else {
-        setBiometricData(result);
-      }
+      setBiometricData(String(reader.result || ''));
     };
     reader.readAsDataURL(file);
   };
@@ -144,12 +136,16 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
 
   async function handleConfirmSign() {
     if (!signingLease || !signConfirmed) return;
+    if (!signatureData || signatureData.trim().length < 20) {
+      setUploadError('A drawn or uploaded digital signature is compulsory to countersign this lease.');
+      return;
+    }
     setIsProcessing(true);
     setUploadError(null);
     try {
       await onSignLease(
         signingLease.id,
-        signatureData || undefined,
+        signatureData,
         biometricData || undefined
       );
       setSigningLease(null);
@@ -179,7 +175,7 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
     return (
       <div className="space-y-4">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-32 rounded-3xl bg-white border border-slate-200 animate-pulse" />
+          <div key={i} className="h-32 rounded-xl border border-slate-200 bg-white" />
         ))}
       </div>
     );
@@ -187,20 +183,23 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Editorial Covenants & Digital Signing Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-end sm:p-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-2 bg-amber-50 border border-amber-200 text-amber-800 font-display">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-            Muluki Civil Code 2074 (§§ 379–403)
+          <div className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Muluki Civil Code 2074 (§§ 379–403)</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 font-display">
-            Tenancies & Legal Leases
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Tenancies &amp; legal leases
           </h1>
-          <p className="text-xs sm:text-sm mt-1 text-slate-500">
-            Digitally countersign rental contracts and monitor active tenancy lifecycles.
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Execute compulsory digital signatures on draft agreements and oversee active tenancy terms.
           </p>
         </div>
+        <span className="self-start rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 font-mono text-[11px] font-semibold text-[#0B1B2B] sm:self-auto">
+          ETA 2063 Signature Gate Active
+        </span>
       </div>
 
       {/* Filter Tabs */}
@@ -305,7 +304,7 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
                           NPR {lease.agreedMonthlyRent.toLocaleString()} / mo
                         </span>
                         <span className="flex items-center gap-1.5 text-xs text-slate-500">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
                           {new Date(lease.startDate).toLocaleDateString()} — {new Date(lease.endDate).toLocaleDateString()}
                         </span>
                       </div>
@@ -348,15 +347,15 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
                     <div className="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-3">
                       <div className="grid sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
                         <div>
-                          <span className="text-slate-400 block text-[11px]">Security Deposit:</span>
+                          <span className="text-slate-500 block text-[11px]">Security Deposit:</span>
                           <strong className="text-slate-900 font-bold font-display">NPR {lease.agreedDeposit.toLocaleString()}</strong>
                         </div>
                         <div>
-                          <span className="text-slate-400 block text-[11px]">Lease Reference:</span>
+                          <span className="text-slate-500 block text-[11px]">Lease Reference:</span>
                           <span className="font-mono text-slate-700 font-bold">{lease.id}</span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block text-[11px]">Statutory Compliance:</span>
+                          <span className="text-slate-500 block text-[11px]">Statutory Compliance:</span>
                           <span className="text-emerald-700 font-bold">Muluki Civil Code Verified</span>
                         </div>
                       </div>
@@ -370,19 +369,19 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
                           </span>
                           <div className="grid grid-cols-2 gap-2 text-center">
                             <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 flex flex-col items-center justify-center min-h-[60px]">
-                              <span className="text-[10px] text-slate-400 block mb-1 font-semibold">Digital Sign</span>
+                              <span className="text-[11px] text-slate-500 block mb-1 font-semibold">Digital Sign</span>
                               {lease.tenantSignatureUrl ? (
                                 <img src={lease.tenantSignatureUrl} alt="Tenant Signature" className="max-h-10 max-w-full object-contain" />
                               ) : (
-                                <span className="text-[10px] text-slate-400 italic">{lease.tenantSignedAt ? 'E-Signed' : 'Pending'}</span>
+                                <span className="text-[11px] text-slate-500 italic">{lease.tenantSignedAt ? 'E-Signed' : 'Pending'}</span>
                               )}
                             </div>
                             <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 flex flex-col items-center justify-center min-h-[60px]">
-                              <span className="text-[10px] text-slate-400 block mb-1 font-semibold">Biometric PNG</span>
+                              <span className="text-[11px] text-slate-500 block mb-1 font-semibold">Biometric PNG</span>
                               {lease.tenantBiometricUrl ? (
                                 <img src={lease.tenantBiometricUrl} alt="Tenant Biometric" className="max-h-10 max-w-full object-contain" />
                               ) : (
-                                <span className="text-[10px] text-slate-400 italic">Not Attached</span>
+                                <span className="text-[11px] text-slate-500 italic">Not Attached</span>
                               )}
                             </div>
                           </div>
@@ -395,19 +394,19 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
                           </span>
                           <div className="grid grid-cols-2 gap-2 text-center">
                             <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 flex flex-col items-center justify-center min-h-[60px]">
-                              <span className="text-[10px] text-slate-400 block mb-1 font-semibold">Digital Sign</span>
+                              <span className="text-[11px] text-slate-500 block mb-1 font-semibold">Digital Sign</span>
                               {lease.landlordSignatureUrl ? (
                                 <img src={lease.landlordSignatureUrl} alt="Landlord Signature" className="max-h-10 max-w-full object-contain" />
                               ) : (
-                                <span className="text-[10px] text-slate-400 italic">{lease.landlordSignedAt ? 'E-Signed' : 'Pending'}</span>
+                                <span className="text-[11px] text-slate-500 italic">{lease.landlordSignedAt ? 'E-Signed' : 'Pending'}</span>
                               )}
                             </div>
                             <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 flex flex-col items-center justify-center min-h-[60px]">
-                              <span className="text-[10px] text-slate-400 block mb-1 font-semibold">Biometric PNG</span>
+                              <span className="text-[11px] text-slate-500 block mb-1 font-semibold">Biometric PNG</span>
                               {lease.landlordBiometricUrl ? (
                                 <img src={lease.landlordBiometricUrl} alt="Landlord Biometric" className="max-h-10 max-w-full object-contain" />
                               ) : (
-                                <span className="text-[10px] text-slate-400 italic">Not Attached</span>
+                                <span className="text-[11px] text-slate-500 italic">Not Attached</span>
                               )}
                             </div>
                           </div>
@@ -423,284 +422,278 @@ export function LandlordLeasesView({ leases, loading, onSignLease, onTerminateLe
       )}
 
       {/* ── Sign Lease Modal ────────────────────────────────────────────── */}
-      <AnimatePresence>
-        {signingLease && (
-          <div className="fixed inset-0 z-50 overflow-y-auto modal-overlay flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]"
+      <ModernModal
+        isOpen={Boolean(signingLease)}
+        onClose={() => setSigningLease(null)}
+        maxWidth="2xl"
+        title={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <Pen className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-lg font-bold text-slate-950">
+              Sign digital tenancy agreement
+            </span>
+          </div>
+        }
+        subtitle={signingLease ? `${signingLease.propertyTitle} · ${signingLease.unitIdentifier}` : undefined}
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setSigningLease(null)}
+              disabled={isProcessing}
+              className="btn-secondary justify-center disabled:opacity-50"
             >
-              <div className="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+              Cancel
+            </button>
+            <ShimmerButton
+              variant="primary"
+              size="md"
+              onClick={handleConfirmSign}
+              disabled={!signConfirmed || !signatureData || isProcessing}
+              isLoading={isProcessing}
+              leftIcon={<Pen className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Countersign and activate lease
+            </ShimmerButton>
+          </>
+        }
+      >
+        {signingLease && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 font-display flex items-center gap-2">
-                    <Pen className="w-4 h-4 text-blue-600" />
-                    Sign Digital Tenancy Agreement
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {signingLease.propertyTitle} — {signingLease.unitIdentifier}
-                  </p>
+                  <dt className="text-slate-500">Tenant</dt>
+                  <dd className="font-semibold text-slate-900">{signingLease.tenantName ?? '—'}</dd>
                 </div>
-                <ShimmerButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSigningLease(null)}
-                  className="px-2"
-                >
-                  <X className="w-4 h-4" />
-                </ShimmerButton>
+                <div>
+                  <dt className="text-slate-500">Monthly rent</dt>
+                  <dd className="font-semibold text-slate-900">NPR {signingLease.agreedMonthlyRent.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Security deposit</dt>
+                  <dd className="font-semibold text-slate-900">NPR {signingLease.agreedDeposit.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Effective date</dt>
+                  <dd className="font-semibold text-slate-900">{new Date(signingLease.startDate).toLocaleDateString()}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <h3 className="mb-2 flex items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-wider text-amber-900">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                Statutory tenancy agreement terms
+              </h3>
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4">
+                <pre className="whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-slate-700">
+                  {LEASE_AGREEMENT_TEXT.trim()}
+                </pre>
               </div>
+            </div>
 
-              <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div><span className="text-slate-500">Tenant:</span> <strong className="text-slate-900 font-bold">{signingLease.tenantName ?? '—'}</strong></div>
-                    <div><span className="text-slate-500">Monthly Rent:</span> <strong className="text-emerald-700 font-bold font-display">NPR {signingLease.agreedMonthlyRent.toLocaleString()}</strong></div>
-                    <div><span className="text-slate-500">Security Deposit:</span> <strong className="text-slate-900 font-bold font-display">NPR {signingLease.agreedDeposit.toLocaleString()}</strong></div>
-                    <div><span className="text-slate-500">Effective Date:</span> <strong className="text-slate-900 font-bold">{new Date(signingLease.startDate).toLocaleDateString()}</strong></div>
-                  </div>
+            {/* Tenant signed indicator & previews */}
+            {signingLease.tenantSignedAt && (
+              <div className="w-full space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span className="text-xs font-semibold">
+                    Tenant recorded a digital signature on{' '}
+                    {new Date(signingLease.tenantSignedAt).toLocaleDateString()}
+                  </span>
                 </div>
 
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-                  <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2 flex items-center gap-1.5 font-display">
-                    <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                    Statutory Tenancy Agreement Terms
-                  </h3>
-                  <div className="bg-white rounded-xl p-4 border border-slate-200 max-h-56 overflow-y-auto">
-                    <pre className="whitespace-pre-wrap text-[11px] leading-relaxed text-slate-700 font-sans">
-                      {LEASE_AGREEMENT_TEXT.trim()}
-                    </pre>
-                  </div>
-                </div>
-
-                {/* Tenant signed indicator & previews */}
-                {signingLease.tenantSignedAt && (
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl w-full space-y-2">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span className="text-xs font-semibold">
-                        Tenant recorded digital signature on {new Date(signingLease.tenantSignedAt).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    {(signingLease.tenantSignatureUrl || signingLease.tenantBiometricUrl) && (
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        {signingLease.tenantSignatureUrl && (
-                          <div className="bg-white p-2 rounded-lg border border-emerald-200 text-center">
-                            <span className="text-[10px] text-slate-400 block mb-1">Tenant Signature</span>
-                            <img src={signingLease.tenantSignatureUrl} alt="" className="max-h-12 max-w-full mx-auto object-contain" />
-                          </div>
-                        )}
-                        {signingLease.tenantBiometricUrl && (
-                          <div className="bg-white p-2 rounded-lg border border-emerald-200 text-center">
-                            <span className="text-[10px] text-slate-400 block mb-1">Tenant Biometric Thumbprint</span>
-                            <img src={signingLease.tenantBiometricUrl} alt="" className="max-h-12 max-w-full mx-auto object-contain" />
-                          </div>
-                        )}
+                {(signingLease.tenantSignatureUrl || signingLease.tenantBiometricUrl) && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {signingLease.tenantSignatureUrl && (
+                      <div className="rounded-lg border border-emerald-200 bg-white p-2 text-center">
+                        <span className="mb-1 block text-[11px] text-slate-600">Tenant signature</span>
+                        <img
+                          src={signingLease.tenantSignatureUrl}
+                          alt="Tenant signature"
+                          className="mx-auto max-h-12 max-w-full object-contain"
+                        />
+                      </div>
+                    )}
+                    {signingLease.tenantBiometricUrl && (
+                      <div className="rounded-lg border border-emerald-200 bg-white p-2 text-center">
+                        <span className="mb-1 block text-[11px] text-slate-600">Tenant thumbprint</span>
+                        <img
+                          src={signingLease.tenantBiometricUrl}
+                          alt="Tenant biometric thumbprint"
+                          className="mx-auto max-h-12 max-w-full object-contain"
+                        />
                       </div>
                     )}
                   </div>
                 )}
+              </div>
+            )}
 
-                {/* Landlord Local Device PNG Uploads */}
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 font-display">
-                    <PenTool className="w-3.5 h-3.5 text-blue-600" />
-                    Affix Landlord Digital Signature & Biometric Stamp
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Upload your digital signature PNG and biometric thumbprint scan PNG from your local device.
-                  </p>
+            {/* Compulsory Digital Signature Pad & Optional Biometric PNG */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              {uploadError && (
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
+                  {uploadError}
+                </div>
+              )}
 
-                  {uploadError && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                      {uploadError}
-                    </div>
-                  )}
+              <SignaturePad
+                value={signatureData}
+                onChange={setSignatureData}
+                onError={setUploadError}
+                label="Landlord Digital Signature"
+              />
 
-                  {/* Hidden inputs */}
-                  <input
-                    type="file"
-                    ref={sigInputRef}
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => handleFileUpload(e, 'signature')}
-                  />
-                  <input
-                    type="file"
-                    ref={bioInputRef}
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => handleFileUpload(e, 'biometric')}
-                  />
+              <input
+                type="file"
+                ref={bioInputRef}
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={handleBiometricUpload}
+              />
 
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* Digital Signature Upload Box */}
-                    <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-col items-center justify-center min-h-[100px] text-center space-y-2">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                        <PenTool className="w-3 h-3 text-blue-500" /> Landlord Signature (PNG)
-                      </span>
-                      {signatureData ? (
-                        <>
-                          <img src={signatureData} alt="Preview" className="max-h-14 max-w-full object-contain" />
-                          <button
-                            type="button"
-                            onClick={() => setSignatureData(null)}
-                            className="text-[10px] text-rose-600 hover:underline flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" /> Remove
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => sigInputRef.current?.click()}
-                          className="py-1.5 px-3 rounded-lg border border-dashed border-blue-300 bg-blue-50/60 hover:bg-blue-50 text-blue-700 text-[11px] font-semibold flex items-center gap-1.5 transition-colors"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>Select Sign PNG</span>
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Biometric Thumbprint Upload Box */}
-                    <div className="p-3 bg-white rounded-xl border border-slate-200 flex flex-col items-center justify-center min-h-[100px] text-center space-y-2">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                        <Fingerprint className="w-3 h-3 text-emerald-600" /> Biometric Thumbprint (PNG)
-                      </span>
-                      {biometricData ? (
-                        <>
-                          <img src={biometricData} alt="Preview" className="max-h-14 max-w-full object-contain" />
-                          <button
-                            type="button"
-                            onClick={() => setBiometricData(null)}
-                            className="text-[10px] text-rose-600 hover:underline flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" /> Remove
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => bioInputRef.current?.click()}
-                          className="py-1.5 px-3 rounded-lg border border-dashed border-emerald-300 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-700 text-[11px] font-semibold flex items-center gap-1.5 transition-colors"
-                        >
-                          <Fingerprint className="w-3.5 h-3.5" />
-                          <span>Select Bio PNG</span>
-                        </button>
-                      )}
-                    </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Fingerprint className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <div>
+                    <span className="block text-[11px] font-semibold text-slate-800">
+                      Biometric thumbprint scan (optional)
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      {biometricData ? 'Thumbprint image attached' : 'Attach PNG stamp if required'}
+                    </span>
                   </div>
                 </div>
-
-                {/* Confirmation checkbox */}
-                <label className="flex items-start gap-3 cursor-pointer p-3.5 rounded-2xl border border-blue-200 bg-blue-50/50">
-                  <input
-                    type="checkbox"
-                    checked={signConfirmed}
-                    onChange={(e) => setSignConfirmed(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-xs leading-relaxed text-slate-700">
-                    I, the Landlord, have reviewed and hereby countersign this rental agreement under the <strong className="text-slate-900">Muluki Civil Code 2074</strong>. I acknowledge this digital signature is legally binding under the <strong className="text-slate-900">Electronic Transactions Act 2063</strong> of Nepal.
-                  </span>
-                </label>
+                <div className="flex items-center gap-2">
+                  {biometricData && (
+                    <img
+                      src={biometricData}
+                      alt="Landlord thumbprint preview"
+                      className="h-8 w-8 rounded border border-slate-200 object-contain bg-white"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => bioInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{biometricData ? 'Replace PNG' : 'Upload thumbprint'}</span>
+                  </button>
+                  {biometricData && (
+                    <button
+                      type="button"
+                      onClick={() => setBiometricData(null)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 hover:underline"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" /> Remove
+                    </button>
+                  )}
+                </div>
               </div>
+            </div>
 
-              {/* Footer */}
-              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex gap-3">
-                <ShimmerButton
-                  variant="outline"
-                  size="md"
-                  onClick={() => setSigningLease(null)}
-                  disabled={isProcessing}
-                  className="flex-1"
-                >
-                  Cancel
-                </ShimmerButton>
-                <ShimmerButton
-                  variant="primary"
-                  size="md"
-                  onClick={handleConfirmSign}
-                  disabled={!signConfirmed || isProcessing}
-                  isLoading={isProcessing}
-                  leftIcon={<Pen className="w-3.5 h-3.5" />}
-                  className="flex-1"
-                >
-                  Countersign & Activate Lease
-                </ShimmerButton>
-              </div>
-            </motion.div>
+            {/* Confirmation checkbox */}
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-blue-200 bg-blue-50/60 p-3.5 transition-colors hover:bg-blue-50 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2">
+              <span className="relative mt-0.5 block h-5 w-5 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={signConfirmed}
+                  onChange={(e) => setSignConfirmed(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="flex h-5 w-5 items-center justify-center rounded border-2 border-slate-300 transition-colors peer-checked:border-blue-700 peer-checked:bg-blue-700 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600 peer-focus-visible:ring-offset-2">
+                  {signConfirmed && (
+                    <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
+                </span>
+              </span>
+              <span className="text-xs leading-relaxed text-slate-700">
+                I, the landlord, have reviewed and hereby countersign this rental agreement under the{' '}
+                <strong className="font-semibold text-slate-900">Muluki Civil Code 2074</strong>. I acknowledge this digital signature
+                is legally binding under the{' '}
+                <strong className="font-semibold text-slate-900">Electronic Transactions Act 2063</strong> of Nepal.
+              </span>
+            </label>
           </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
 
       {/* ── Termination Dialog ───────────────────────────────────────────── */}
-      <AnimatePresence>
-        {terminatingLease && (
-          <div className="fixed inset-0 z-50 overflow-y-auto modal-overlay flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden"
+      <ModernModal
+        isOpen={Boolean(terminatingLease)}
+        onClose={() => setTerminatingLease(null)}
+        maxWidth="md"
+        title={
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-lg font-bold text-slate-950">
+              Tenancy termination notice
+            </span>
+          </div>
+        }
+        subtitle="Statutory 35-day notice period under § 390"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setTerminatingLease(null)}
+              disabled={isProcessing}
+              className="btn-secondary justify-center disabled:opacity-50"
             >
-              <div className="px-6 py-5 border-b border-rose-200 bg-rose-50">
-                <h2 className="text-base font-bold text-rose-900 flex items-center gap-2 font-display">
-                  <AlertTriangle className="w-5 h-5 text-rose-600" />
-                  Statutory Tenancy Termination Notice (§ 390)
-                </h2>
-                <p className="text-xs text-rose-700 mt-1">
-                  Nepal law requires a 35-day advance written notice period.
-                </p>
-              </div>
-              <div className="p-6 space-y-4 text-xs">
-                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-slate-700">
-                  <strong className="text-slate-900">{terminatingLease.propertyTitle}</strong> — {terminatingLease.unitIdentifier}
-                  {' '} · Tenant: <strong className="text-slate-900">{terminatingLease.tenantName}</strong>
-                </div>
-                <FormSelect
-                  label="Statutory Reason"
-                  value={terminationReason}
-                  onChange={(e) => setTerminationReason(e.target.value)}
-                  options={TERMINATION_REASONS.map((r) => ({ value: r, label: r }))}
-                />
-                <FormTextarea
-                  label="Narrative & Observations"
-                  hint="(optional)"
-                  rows={3}
-                  maxChars={500}
-                  value={terminationNarrative}
-                  onChange={(e) => setTerminationNarrative(e.target.value)}
-                  placeholder="Document circumstances requiring lease termination for legal records…"
-                />
-                <div className="flex gap-3 pt-2">
-                  <ShimmerButton
-                    variant="outline"
-                    size="md"
-                    onClick={() => setTerminatingLease(null)}
-                    disabled={isProcessing}
-                    className="flex-1"
-                  >
-                    Cancel
-                  </ShimmerButton>
-                  <ShimmerButton
-                    variant="danger"
-                    size="md"
-                    onClick={handleConfirmTerminate}
-                    disabled={isProcessing}
-                    isLoading={isProcessing}
-                    className="flex-1"
-                  >
-                    Issue 35-Day Notice
-                  </ShimmerButton>
-                </div>
-              </div>
-            </motion.div>
+              Cancel
+            </button>
+            <ShimmerButton
+              variant="danger"
+              size="md"
+              onClick={handleConfirmTerminate}
+              disabled={isProcessing}
+              isLoading={isProcessing}
+            >
+              Issue 35-day notice
+            </ShimmerButton>
+          </>
+        }
+      >
+        {terminatingLease && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-slate-700">
+              <strong className="font-semibold text-slate-900">{terminatingLease.propertyTitle}</strong>
+              {' · '}
+              {terminatingLease.unitIdentifier}
+              {' · Tenant: '}
+              <strong className="font-semibold text-slate-900">{terminatingLease.tenantName}</strong>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-[11px] text-amber-900">
+              Nepal law requires a 35-day advance written notice period. The tenancy remains
+              legally binding until the notice period expires.
+            </div>
+            <FormSelect
+              label="Statutory reason"
+              value={terminationReason}
+              onChange={(e) => setTerminationReason(e.target.value)}
+              options={TERMINATION_REASONS.map((r) => ({ value: r, label: r }))}
+            />
+            <FormTextarea
+              label="Narrative and observations"
+              hint="(optional)"
+              rows={3}
+              maxChars={500}
+              value={terminationNarrative}
+              onChange={(e) => setTerminationNarrative(e.target.value)}
+              placeholder="Document circumstances requiring lease termination for legal records…"
+            />
           </div>
         )}
-      </AnimatePresence>
+      </ModernModal>
     </div>
   );
 }

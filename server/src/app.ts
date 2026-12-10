@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'fs';
-import express, { type Application, type Request, type Response } from 'express';
+import express, { type Application, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -22,7 +22,14 @@ import { createKycRouter } from './modules/kyc/index.js';
 import { createChatbotRouter } from './modules/chatbot/index.js';
 import type { Database } from './types/database.js';
 
-export function createApp(overrideDb?: Kysely<Database>): Application {
+export interface CreateAppOptions {
+  webDistDir?: string;
+}
+
+export function createApp(
+  overrideDb?: Kysely<Database>,
+  options?: CreateAppOptions
+): Application {
   const app = express();
 
   if (overrideDb) {
@@ -42,9 +49,10 @@ export function createApp(overrideDb?: Kysely<Database>): Application {
   app.use(
     helmet({
       // Google Sign-In (GSI / One Tap) uses cross-origin postMessage from accounts.google.com.
-      // same-origin-allow-popups blocks that channel and generates console warnings.
-      // unsafe-none is safe here since we have no SharedArrayBuffer usage.
       crossOriginOpenerPolicy: { policy: 'unsafe-none' },
+      // Allow /uploads images (KYC documents, property gallery, signatures) to load cleanly in Vite dev proxy & cross-port setups.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: false,
     })
   );
 
@@ -93,6 +101,26 @@ export function createApp(overrideDb?: Kysely<Database>): Application {
   app.use('/api/realtime', createRealtimeRouter());
   app.use('/api/events', createRealtimeRouter());
   app.use('/api/chatbot', createChatbotRouter(overrideDb));
+
+  // ── Optional static frontend hosting (used by packaged desktop host to serve SPA on same origin)
+  const resolvedWebDist = options?.webDistDir || config.server.serveWebDist;
+  if (resolvedWebDist && fs.existsSync(resolvedWebDist)) {
+    const resolvedRoot = path.resolve(resolvedWebDist);
+    app.use(express.static(resolvedRoot));
+
+    app.get(/.*/, (req: Request, res: Response, next: NextFunction) => {
+      if (
+        req.path === '/health' ||
+        req.path === '/api' ||
+        req.path.startsWith('/api/') ||
+        req.path === '/uploads' ||
+        req.path.startsWith('/uploads/')
+      ) {
+        return next();
+      }
+      return res.sendFile(path.join(resolvedRoot, 'index.html'));
+    });
+  }
 
   // ── 404 for unmatched routes — forwarded to centralized error handler
   app.use((_req: Request, _res: Response, next) => {

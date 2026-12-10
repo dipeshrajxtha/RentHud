@@ -1,21 +1,16 @@
 /**
- * PayRentModal Component — Upgraded with Modern UI Primitives
+ * PayRentModal — Nepali payment gateway selection and rent settlement.
  *
- * Integrated Nepali Payment Gateway Modal supporting:
- * - eSewa Mobile Wallet
- * - Khalti Digital Wallet
- * - ConnectIPS Direct Bank Settlement
- * - Card / Bank Transfer
- * - ShimmerButton action and StatusPill trust badge
+ * Supports eSewa, Khalti, ConnectIPS, card, and manual bank deposit.
+ * Presentation is light-only; all payment logic is unchanged.
  */
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, CreditCard } from 'lucide-react';
 import type { PaymentRecord } from '@/types/tenant';
 import { useAuth } from '@/features/auth/AuthContext';
 import { tenantService } from '@/features/tenant/tenant.service';
-import { ShimmerButton, StatusPill } from '@/components/ui';
+import { ModernModal, ShimmerButton, StatusPill } from '@/components/ui';
 
 interface PayRentModalProps {
   payment: PaymentRecord | null;
@@ -25,19 +20,15 @@ interface PayRentModalProps {
 
 type PaymentMethodType = PaymentRecord['paymentMethod'];
 
-const PAYMENT_METHODS: { id: PaymentMethodType; name: string; tag: string; gradient: string }[] = [
-  { id: 'eSewa', name: 'eSewa Mobile Wallet', tag: 'Fastest in Nepal', gradient: 'from-emerald-600 to-green-500' },
-  { id: 'Khalti', name: 'Khalti Digital Wallet', tag: 'Instant Cashback', gradient: 'from-purple-600 to-violet-500' },
-  { id: 'ConnectIPS', name: 'ConnectIPS Bank Transfer', tag: 'Direct NCHL', gradient: 'from-blue-600 to-cyan-500' },
-  { id: 'Card', name: 'Debit / Credit Card', tag: 'Visa / Mastercard', gradient: 'from-slate-700 to-slate-600' },
-  { id: 'Bank Transfer', name: 'Manual Bank Deposit', tag: 'Voucher Upload', gradient: 'from-teal-700 to-emerald-600' },
+const PAYMENT_METHODS: { id: PaymentMethodType; name: string; tag: string }[] = [
+  { id: 'eSewa', name: 'eSewa mobile wallet', tag: 'Instant wallet settlement' },
+  { id: 'Khalti', name: 'Khalti digital wallet', tag: 'Instant wallet settlement' },
+  { id: 'ConnectIPS', name: 'ConnectIPS bank transfer', tag: 'Direct NCHL transfer' },
+  { id: 'Card', name: 'Debit or credit card', tag: 'Visa and Mastercard' },
+  { id: 'Bank Transfer', name: 'Manual bank deposit', tag: 'Upload a deposit voucher' },
 ];
 
-export function PayRentModal({
-  payment,
-  onClose,
-  onPaymentSuccess,
-}: PayRentModalProps) {
+export function PayRentModal({ payment, onClose, onPaymentSuccess }: PayRentModalProps) {
   const { accessToken } = useAuth();
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>('eSewa');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -50,7 +41,10 @@ export function PayRentModal({
     setIsProcessing(true);
 
     try {
-      const txId = `TX-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      const txId = `TX-${Date.now().toString(36).toUpperCase()}-${Math.random()
+        .toString(36)
+        .substring(2, 6)
+        .toUpperCase()}`;
       const res = await tenantService.payRent(payment.id, selectedMethod, txId, accessToken);
       setCompletedPayment(res);
       onPaymentSuccess(res);
@@ -60,181 +54,171 @@ export function PayRentModal({
   };
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-6">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm"
-        />
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 14 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 14 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden z-10"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 bg-slate-50/70">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-display font-bold text-slate-900 tracking-tight">Pay Rent Online</h2>
-                <StatusPill variant="info" size="sm">Escrow Protected</StatusPill>
-              </div>
-              <p className="text-xs font-mono text-slate-400 mt-0.5">{payment.invoiceNumber}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-full transition-colors text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
+    <ModernModal
+      isOpen={Boolean(payment)}
+      onClose={onClose}
+      maxWidth="md"
+      title={
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-display text-lg font-bold text-slate-950">Pay rent</span>
+          <StatusPill variant="info" size="sm">
+            Escrow protected
+          </StatusPill>
+        </div>
+      }
+      subtitle={
+        <span className="font-mono text-[11px] text-slate-500">{payment.invoiceNumber}</span>
+      }
+      footer={
+        completedPayment ? (
+          <ShimmerButton variant="primary" size="md" onClick={onClose} className="w-full justify-center">
+            View payments ledger
+          </ShimmerButton>
+        ) : (
+          <>
+            <button type="button" onClick={onClose} className="btn-secondary justify-center">
+              Cancel
             </button>
+            <ShimmerButton
+              type="button"
+              variant="primary"
+              size="md"
+              isLoading={isProcessing}
+              loadingText="Processing…"
+              onClick={handlePay}
+              rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+            >
+              Pay NPR {payment.amount.toLocaleString()}
+            </ShimmerButton>
+          </>
+        )
+      }
+    >
+      {completedPayment ? (
+        <div className="space-y-4 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50">
+            <CheckCircle2 className="h-7 w-7 text-emerald-700" aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="font-display text-lg font-bold text-slate-950">Payment recorded</h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              Your rent payment of{' '}
+              <strong className="font-mono text-slate-900">
+                NPR {completedPayment.amount.toLocaleString()}
+              </strong>{' '}
+              for {completedPayment.billingMonth} has been completed and verified.
+            </p>
           </div>
 
-          {completedPayment ? (
-            <div className="p-7 text-center space-y-4">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-                className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto bg-emerald-50 border border-emerald-200 shadow-sm"
-              >
-                <CheckCircle2 className="w-9 h-9 text-emerald-600" />
-              </motion.div>
-              <h3 className="text-xl font-display font-bold text-slate-900">Payment Successful!</h3>
-              <p className="text-xs leading-relaxed text-slate-600">
-                Your rent payment of <strong className="text-slate-900 font-mono">NPR {completedPayment.amount.toLocaleString()}</strong> for{' '}
-                {completedPayment.billingMonth} has been completed and verified.
-              </p>
-
-              <div className="p-4 rounded-2xl text-xs text-left space-y-2 my-4 bg-slate-50 border border-slate-200/90">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Transaction ID:</span>
-                  <span className="font-mono font-semibold text-blue-600">{completedPayment.transactionId}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Payment Method:</span>
-                  <span className="font-medium text-slate-800">{completedPayment.paymentMethod}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Date Cleared:</span>
-                  <span className="font-medium text-slate-800">{completedPayment.paidDate}</span>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <ShimmerButton
-                  variant="primary"
-                  size="md"
-                  onClick={onClose}
-                  className="w-full"
-                >
-                  View in Payments Ledger
-                </ShimmerButton>
-              </div>
+          <dl className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-left text-xs">
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">Transaction ID</dt>
+              <dd className="truncate font-mono font-semibold text-slate-900">
+                {completedPayment.transactionId}
+              </dd>
             </div>
-          ) : (
-            <div className="p-6 space-y-4 text-xs">
-              {/* Invoice Breakdown */}
-              <div className="p-4 rounded-2xl space-y-2 bg-blue-50/50 border border-blue-100">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-600">Base Rent ({payment.billingMonth}):</span>
-                  <span className="font-bold text-slate-900 font-mono">NPR {payment.amount.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-600">Platform Escrow Fee:</span>
-                  <span className="font-bold text-emerald-600 font-mono">FREE (0.00)</span>
-                </div>
-                <div className="pt-2.5 flex justify-between items-baseline border-t border-blue-200/60">
-                  <span className="font-bold text-slate-900 font-display">Total Payable:</span>
-                  <span className="text-xl font-display font-black text-slate-900 font-mono">
-                    NPR {payment.amount.toLocaleString()}
-                  </span>
-                </div>
-              </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">Payment method</dt>
+              <dd className="font-medium text-slate-800">{completedPayment.paymentMethod}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">Date cleared</dt>
+              <dd className="font-medium text-slate-800">{completedPayment.paidDate}</dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <div className="space-y-4 text-xs">
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-slate-600">Base rent ({payment.billingMonth})</span>
+              <span className="font-mono font-semibold tabular-nums text-slate-900">
+                NPR {payment.amount.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-slate-600">Platform escrow fee</span>
+              <span className="font-mono font-semibold text-emerald-800">Free</span>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2.5">
+              <span className="font-display text-sm font-bold text-slate-950">Total payable</span>
+              <span className="font-mono text-lg font-bold tabular-nums text-slate-950">
+                NPR {payment.amount.toLocaleString()}
+              </span>
+            </div>
+          </div>
 
-              {/* Gateway Choice */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold block text-slate-700 tracking-tight">
-                  Select Nepali Payment Gateway
-                </label>
-                <div className="space-y-2">
-                  {PAYMENT_METHODS.map((m) => {
-                    const isSelected = selectedMethod === m.id;
+          <fieldset className="space-y-2">
+            <legend className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <CreditCard className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              Choose a payment method
+            </legend>
 
-                    return (
-                      <div
-                        key={m.id}
-                        onClick={() => setSelectedMethod(m.id)}
-                        className={`p-3 rounded-2xl cursor-pointer transition-all duration-200 flex items-center justify-between border ${
+            <div className="space-y-2">
+              {PAYMENT_METHODS.map((method) => {
+                const isSelected = selectedMethod === method.id;
+
+                return (
+                  <label
+                    key={method.id}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
+                      isSelected
+                        ? 'border-blue-300 bg-blue-50/60'
+                        : 'border-slate-200 bg-white hover:border-slate-400'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-method"
+                      value={method.id}
+                      checked={isSelected}
+                      onChange={() => setSelectedMethod(method.id)}
+                      className="sr-only"
+                    />
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[11px] font-bold ${
                           isSelected
-                            ? 'bg-blue-50/60 border-blue-600 ring-2 ring-blue-500/10 shadow-xs'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
+                            ? 'border-blue-200 bg-blue-600 text-white'
+                            : 'border-slate-200 bg-slate-100 text-slate-700'
                         }`}
+                        aria-hidden="true"
                       >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-8 h-8 rounded-xl bg-gradient-to-br ${m.gradient} text-white flex items-center justify-center font-bold text-xs shadow-xs font-display`}
-                          >
-                            {m.id ? m.id[0] : 'P'}
-                          </div>
-                          <div>
-                            <span className="font-bold text-xs block text-slate-900 font-display">{m.name}</span>
-                            <span className={`text-[10px] ${isSelected ? 'text-blue-700 font-medium' : 'text-slate-400'}`}>
-                              {m.tag}
-                            </span>
-                          </div>
-                        </div>
+                        {(method.id ?? 'Pay')[0]}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold text-slate-900">
+                          {method.name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                          {method.tag}
+                        </span>
+                      </span>
+                    </span>
 
-                        <div
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all ${
-                            isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'
-                          }`}
-                        >
-                          {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Security Badge */}
-              <div className="flex items-center gap-2 text-[11px] pt-1 text-slate-500">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>256-bit encrypted settlement &bull; Instant tax-compliant receipt</span>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-3 pt-2 border-t border-slate-100">
-                <ShimmerButton
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={onClose}
-                  className="flex-1"
-                >
-                  Cancel
-                </ShimmerButton>
-                <ShimmerButton
-                  type="button"
-                  isLoading={isProcessing}
-                  onClick={handlePay}
-                  className="flex-1"
-                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                >
-                  Pay NPR {payment.amount.toLocaleString()}
-                </ShimmerButton>
-              </div>
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                        isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-          )}
-        </motion.div>
-      </div>
-    </AnimatePresence>
+          </fieldset>
+
+          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-slate-500">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span>
+              256-bit encrypted settlement with an instant, tax-compliant receipt. RentHub never asks
+              for your bank PIN.
+            </span>
+          </p>
+        </div>
+      )}
+    </ModernModal>
   );
 }

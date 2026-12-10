@@ -25,12 +25,18 @@ export function DisputesView({
 }: DisputesViewProps) {
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Editorial Arbitration Desk Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Tenancy Disputes & Rights Protection</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Formal mediation records under Nepal Muluki Civil Code for deposit withholding, quiet enjoyment, and rent discrepancies
+          <div className="mb-1.5 inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+            Muluki Civil Code § 398 · Arbitration Desk
+          </div>
+          <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Tenancy disputes &amp; rights protection
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Formal mediation casework for deposit withholding, quiet enjoyment, and rent reconciliation.
           </p>
         </div>
 
@@ -40,7 +46,7 @@ export function DisputesView({
           disabled={!lease}
           onClick={onOpenNewDisputeModal}
           leftIcon={<Plus className="w-4 h-4" />}
-          className="self-start sm:self-center"
+          className="self-start sm:self-center shrink-0"
         >
           File Tenancy Dispute
         </ShimmerButton>
@@ -78,7 +84,7 @@ export function DisputesView({
                         {d.category.replace('_', ' ')}
                       </span>
                       {d.claimAmount > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
                           Claim: NPR {d.claimAmount.toLocaleString()}
                         </span>
                       )}
@@ -116,7 +122,7 @@ export function DisputesView({
                     <strong className="block font-bold">Mediated Resolution Outcome:</strong>
                     <p className="text-emerald-800">{d.resolutionSummary}</p>
                     {d.resolvedAt && (
-                      <span className="text-[10px] block mt-1 text-emerald-600">
+                      <span className="text-[11px] block mt-1 text-emerald-600">
                         Resolved on {new Date(d.resolvedAt).toLocaleDateString()}
                       </span>
                     )}

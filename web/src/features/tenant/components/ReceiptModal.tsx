@@ -4,9 +4,8 @@
  * Official printable rent payment voucher
  */
 
-import { motion, AnimatePresence } from 'motion/react';
-import { X, CheckCircle2, Printer } from 'lucide-react';
-import { ShimmerButton, StatusPill } from '@/components/ui';
+import { CheckCircle2, Printer } from 'lucide-react';
+import { ShimmerButton, StatusPill, ModernModal } from '@/components/ui';
 import type { PaymentRecord, LeaseAgreement } from '@/types/tenant';
 import { RentHubLogo } from '@/components/common/RentHubLogo';
 
@@ -24,44 +23,34 @@ export function ReceiptModal({ payment, lease, onClose }: ReceiptModalProps) {
   };
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden"
-        >
-          {/* Top Bar */}
-          <div className="flex items-center justify-between px-6 py-4.5 bg-slate-50 border-b border-slate-200/80">
-            <span className="text-xs font-bold font-display text-slate-900">
-              Official Electronic Rent Receipt
-            </span>
-            <div className="flex items-center gap-2">
-              <ShimmerButton
-                variant="ghost"
-                size="sm"
-                onClick={handlePrint}
-                title="Print Receipt"
-                className="px-2"
-              >
-                <Printer className="w-4 h-4" />
-              </ShimmerButton>
-              <ShimmerButton
-                variant="ghost"
-                size="sm"
-                onClick={onClose}
-                aria-label="Close"
-                className="px-2"
-              >
-                <X className="w-5 h-5" />
-              </ShimmerButton>
-            </div>
-          </div>
-
+    <ModernModal
+      isOpen={Boolean(payment)}
+      onClose={onClose}
+      maxWidth="lg"
+      title={
+        <span className="font-display text-lg font-bold text-slate-950">
+          Electronic rent receipt
+        </span>
+      }
+      subtitle={`Invoice ${payment.invoiceNumber}`}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn-secondary justify-center">
+            Close
+          </button>
+          <ShimmerButton
+            variant="primary"
+            size="md"
+            onClick={handlePrint}
+            leftIcon={<Printer className="h-4 w-4" aria-hidden="true" />}
+          >
+            Print receipt
+          </ShimmerButton>
+        </>
+      }
+    >
           {/* Printable Body */}
-          <div className="p-8 space-y-6 text-xs font-sans leading-relaxed text-slate-800">
+          <div className="space-y-6 text-xs font-sans leading-relaxed text-slate-800">
             {/* Logo & Platform Info */}
             <div className="flex items-center justify-between pb-6 border-b border-slate-200">
               <RentHubLogo variant="original" size="sm" />
@@ -113,7 +102,7 @@ export function ReceiptModal({ payment, lease, onClose }: ReceiptModalProps) {
             {/* Line Items */}
             <div className="rounded-2xl overflow-hidden border border-slate-200">
               <table className="w-full text-left text-xs">
-                <thead className="uppercase text-[10px] font-bold font-display bg-slate-100 border-b border-slate-200 text-slate-600">
+                <thead className="uppercase text-[11px] font-bold font-display bg-slate-100 border-b border-slate-200 text-slate-600">
                   <tr>
                     <th className="py-2.5 px-4">Description</th>
                     <th className="py-2.5 px-4 text-right">Amount (NPR)</th>
@@ -150,12 +139,10 @@ export function ReceiptModal({ payment, lease, onClose }: ReceiptModalProps) {
               </div>
             </div>
 
-            <div className="text-center pt-2 text-[10px] text-slate-400">
+            <div className="text-center pt-2 text-[11px] text-slate-500">
               This receipt constitutes legal proof of residential rent payment under Nepal Tenancy Regulations.
             </div>
           </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+    </ModernModal>
   );
 }

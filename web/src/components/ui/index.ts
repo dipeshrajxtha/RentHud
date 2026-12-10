@@ -8,3 +8,4 @@ export * from './BentoGrid';
 export * from './ModernModal';
 export * from './StepIndicator';
 export * from './FilterTabs';
+export * from './SignaturePad';

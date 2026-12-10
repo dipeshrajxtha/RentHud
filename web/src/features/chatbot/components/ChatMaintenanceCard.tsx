@@ -48,7 +48,7 @@ export function ChatMaintenanceCard({
           </span>
         </div>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
             urgencyColors[draft.urgency] || urgencyColors.Normal
           }`}
         >

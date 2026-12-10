@@ -50,7 +50,7 @@ export function StepIndicator({ steps, currentStep, className }: StepIndicatorPr
                   transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                   className={cn(
                     'w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-bold shadow-sm',
-                    isCompleted || isCurrent ? 'text-white' : 'text-slate-400'
+                    isCompleted || isCurrent ? 'text-white' : 'text-slate-500'
                   )}
                 >
                   {isCompleted ? (
@@ -64,8 +64,8 @@ export function StepIndicator({ steps, currentStep, className }: StepIndicatorPr
 
                 <span
                   className={cn(
-                    'text-[10px] font-semibold tracking-tight whitespace-nowrap',
-                    isCurrent ? 'text-blue-700' : isCompleted ? 'text-slate-600' : 'text-slate-400'
+                    'text-[11px] font-semibold tracking-tight whitespace-nowrap',
+                    isCurrent ? 'text-blue-700' : isCompleted ? 'text-slate-600' : 'text-slate-500'
                   )}
                 >
                   {step.label}

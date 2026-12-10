@@ -140,10 +140,10 @@ export interface MaintenanceRequest {
   unitIdentifier: string;
   propertyTitle: string;
   category: 'Plumbing' | 'Electrical' | 'HVAC' | 'Appliances' | 'Carpentry & Locks' | 'Structural';
-  urgency: 'Emergency' | 'High' | 'Medium' | 'Low';
+  urgency: 'Emergency' | 'High' | 'Normal' | 'Medium' | 'Low';
   title: string;
   description: string;
-  status: 'REPORTED' | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLVED';
+  status: 'REPORTED' | 'SCHEDULED' | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLVED';
   preferredTimeWindow?: string;
   createdAt: string;
   scheduledDate?: string;

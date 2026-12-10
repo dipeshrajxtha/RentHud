@@ -7,9 +7,19 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, Upload, FileCheck2, AlertTriangle, Clock, CheckCircle2, ShieldCheck, Camera, FileText } from 'lucide-react';
+import {
+  Upload,
+  FileCheck2,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  ShieldCheck,
+  Camera,
+  FileText,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { ModernModal, ShimmerButton } from '@/components/ui';
 
 interface KycSubmissionModalProps {
   isOpen: boolean;
@@ -18,7 +28,12 @@ interface KycSubmissionModalProps {
   onSubmitted: () => void;
 }
 
-type DocField = 'citizenshipFrontUrl' | 'citizenshipBackUrl' | 'policeReportUrl' | 'ownershipDocumentUrl' | 'businessRegistrationUrl';
+type DocField =
+  | 'citizenshipFrontUrl'
+  | 'citizenshipBackUrl'
+  | 'policeReportUrl'
+  | 'ownershipDocumentUrl'
+  | 'businessRegistrationUrl';
 
 interface DocSlot {
   key: DocField;
@@ -28,16 +43,46 @@ interface DocSlot {
   description: string;
 }
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
+async function fileToBase64(file: File): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
+    reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+
+  // Optimize large phone photos (> 1.4MB) to keep total multipart JSON payloads fast and within limits
+  if (file.size <= 1.4 * 1024 * 1024 || !file.type.startsWith('image/')) {
+    return rawDataUrl;
+  }
+
+  return await new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(rawDataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.84));
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
 }
 
-export function KycSubmissionModal({ isOpen, onClose, currentKyc, onSubmitted }: KycSubmissionModalProps) {
+export function KycSubmissionModal({
+  isOpen,
+  onClose,
+  currentKyc,
+  onSubmitted,
+}: KycSubmissionModalProps) {
   const { user, accessToken } = useAuth();
   const isLandlord = user?.roles?.includes('landlord');
 
@@ -63,43 +108,95 @@ export function KycSubmissionModal({ isOpen, onClose, currentKyc, onSubmitted }:
 
   const docSlots: DocSlot[] = isLandlord
     ? [
-        { key: 'citizenshipFrontUrl', label: 'Citizenship Front', required: true, icon: FileText, description: 'Front side of your citizenship card' },
-        { key: 'citizenshipBackUrl', label: 'Citizenship Back', required: true, icon: FileText, description: 'Back side of your citizenship card' },
-        { key: 'ownershipDocumentUrl', label: 'Ownership Document', required: true, icon: FileCheck2, description: 'Property ownership / land revenue receipt' },
-        { key: 'businessRegistrationUrl', label: 'Business Registration', required: false, icon: FileCheck2, description: 'Business registration certificate (optional)' },
+        {
+          key: 'citizenshipFrontUrl',
+          label: 'Citizenship front',
+          required: true,
+          icon: FileText,
+          description: 'Front side of your citizenship card',
+        },
+        {
+          key: 'citizenshipBackUrl',
+          label: 'Citizenship back',
+          required: true,
+          icon: FileText,
+          description: 'Back side of your citizenship card',
+        },
+        {
+          key: 'ownershipDocumentUrl',
+          label: 'Ownership document',
+          required: true,
+          icon: FileCheck2,
+          description: 'Property ownership deed or land revenue receipt',
+        },
+        {
+          key: 'businessRegistrationUrl',
+          label: 'Business registration',
+          required: false,
+          icon: FileCheck2,
+          description: 'Business registration certificate (optional)',
+        },
       ]
     : [
-        { key: 'citizenshipFrontUrl', label: 'Citizenship Front', required: true, icon: FileText, description: 'Front side of your citizenship card' },
-        { key: 'citizenshipBackUrl', label: 'Citizenship Back', required: true, icon: FileText, description: 'Back side of your citizenship card' },
-        { key: 'policeReportUrl', label: 'Police Report', required: true, icon: ShieldCheck, description: 'Recent police report / clearance certificate' },
+        {
+          key: 'citizenshipFrontUrl',
+          label: 'Citizenship front',
+          required: true,
+          icon: FileText,
+          description: 'Front side of your citizenship card',
+        },
+        {
+          key: 'citizenshipBackUrl',
+          label: 'Citizenship back',
+          required: true,
+          icon: FileText,
+          description: 'Back side of your citizenship card',
+        },
+        {
+          key: 'policeReportUrl',
+          label: 'Police report',
+          required: true,
+          icon: ShieldCheck,
+          description: 'Recent police report or clearance certificate',
+        },
       ];
 
   const handleFileSelect = useCallback(async (key: DocField, file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setError('Please upload a valid image file (JPG, PNG, or WEBP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Image size must be 10MB or smaller.');
+      return;
+    }
     try {
       const base64 = await fileToBase64(file);
-      setDocs(prev => ({ ...prev, [key]: base64 }));
-      setPreviews(prev => ({ ...prev, [key]: URL.createObjectURL(file) }));
+      setDocs((prev) => ({ ...prev, [key]: base64 }));
+      setPreviews((prev) => ({ ...prev, [key]: URL.createObjectURL(file) }));
       setError(null);
     } catch {
-      setError('Failed to read file. Please try again.');
+      setError('Failed to read that file. Please try again.');
     }
   }, []);
 
-  const handleDrop = useCallback((key: DocField) => (e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
-      handleFileSelect(key, file);
-    }
-  }, [handleFileSelect]);
+  const handleDrop = useCallback(
+    (key: DocField) => (event: React.DragEvent) => {
+      event.preventDefault();
+      const file = event.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        handleFileSelect(key, file);
+      }
+    },
+    [handleFileSelect]
+  );
 
   const handleSubmit = async () => {
     setError(null);
 
-    // Validate required docs
     for (const slot of docSlots) {
       if (slot.required && !docs[slot.key]) {
-        setError(`${slot.label} is required`);
+        setError(`${slot.label} is required.`);
         return;
       }
     }
@@ -127,192 +224,198 @@ export function KycSubmissionModal({ isOpen, onClose, currentKyc, onSubmitted }:
     }
   };
 
-  // If already approved, show status
   const isApproved = currentKyc?.status === 'approved';
   const isPending = currentKyc?.status === 'pending';
   const isRejected = currentKyc?.status === 'rejected';
+  const rejectionReason =
+    currentKyc?.rejection_reason || currentKyc?.rejectionReason || null;
+
+  const canSubmit = !isApproved && !isPending;
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
-          />
+    <ModernModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="2xl"
+      title={
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="block font-display text-lg font-bold text-slate-950">
+            Identity verification
+          </span>
+        </div>
+      }
+      subtitle={
+        isLandlord
+          ? 'Verify your identity to list properties.'
+          : 'Verify your identity to apply for rentals.'
+      }
+      footer={
+        canSubmit ? (
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+            <button type="button" onClick={onClose} className="btn-secondary justify-center">
+              Cancel
+            </button>
+            <ShimmerButton
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={handleSubmit}
+              isLoading={submitting}
+              loadingText="Submitting…"
+              leftIcon={<Upload className="h-4 w-4" />}
+            >
+              Submit for verification
+            </ShimmerButton>
+          </div>
+        ) : (
+          <button type="button" onClick={onClose} className="btn-secondary justify-center">
+            Close
+          </button>
+        )
+      }
+    >
+      <div className="space-y-5">
+        {isApproved && (
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold text-emerald-900">Identity verified</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-emerald-800">
+                You can now {isLandlord ? 'list properties' : 'apply for rentals'} on RentHub.
+              </p>
+            </div>
+          </div>
+        )}
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            className="relative z-10 w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden my-auto"
+        {isPending && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold text-amber-900">Documents under review</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
+                Our team usually reviews submissions within 1–2 business days.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isRejected && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4"
           >
-            {/* Header */}
-            <div className="relative px-6 py-5 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white">
-              <button
-                onClick={onClose}
-                className="absolute top-4 right-4 p-1.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center">
-                  <ShieldCheck className="w-6 h-6" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight">Identity Verification</h2>
-                  <p className="text-blue-100 text-sm mt-0.5">
-                    {isLandlord ? 'Verify your identity to list properties' : 'Verify your identity to apply for rentals'}
-                  </p>
-                </div>
-              </div>
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold text-rose-900">Verification rejected</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-rose-800">
+                {rejectionReason || 'Your documents were rejected. Re-submit clear, valid documents.'}
+              </p>
             </div>
+          </div>
+        )}
 
-            <div className="px-6 py-5 max-h-[65vh] overflow-y-auto">
-              {/* Status banners */}
-              {isApproved && (
-                <div className="flex items-center gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 mb-5">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-emerald-800">Verified ✓</p>
-                    <p className="text-sm text-emerald-600">Your identity has been verified. You can now {isLandlord ? 'list properties' : 'apply for rentals'}.</p>
-                  </div>
-                </div>
-              )}
+        {canSubmit && (
+          <>
+            <p className="text-xs leading-relaxed text-slate-600">
+              Upload clear photos of each document. Images should be legible and unobstructed.
+              Fields marked with an asterisk are required.
+            </p>
 
-              {isPending && (
-                <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 mb-5">
-                  <Clock className="w-6 h-6 text-amber-600 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-amber-800">Under Review</p>
-                    <p className="text-sm text-amber-600">Your documents are being reviewed by our team. This usually takes 1-2 business days.</p>
-                  </div>
-                </div>
-              )}
+            <div className="grid gap-4">
+              {docSlots.map((slot) => {
+                const Icon = slot.icon;
+                const preview = previews[slot.key];
 
-              {isRejected && (
-                <div className="flex items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 mb-5">
-                  <AlertTriangle className="w-6 h-6 text-red-600 shrink-0" />
-                  <div>
-                    <p className="font-semibold text-red-800">Verification Rejected</p>
-                    <p className="text-sm text-red-600">{currentKyc?.rejection_reason || 'Your documents were rejected. Please re-submit with valid documents.'}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Document upload slots (only show form if not approved and not pending) */}
-              {!isApproved && !isPending && (
-                <>
-                  <p className="text-sm text-slate-500 mb-4">
-                    Upload clear photos of the following documents. All images should be legible and unobstructed.
-                  </p>
-
-                  <div className="grid gap-4">
-                    {docSlots.map((slot) => (
-                      <div key={slot.key} className="group">
-                        <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
-                          <slot.icon className="w-4 h-4 text-blue-600" />
-                          {slot.label}
-                          {slot.required && <span className="text-red-500">*</span>}
-                        </label>
-
-                        {previews[slot.key] ? (
-                          <div className="relative rounded-2xl overflow-hidden border-2 border-blue-200 bg-blue-50">
-                            <img
-                              src={previews[slot.key]!}
-                              alt={slot.label}
-                              className="w-full h-40 object-cover"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                            <div className="absolute bottom-3 left-3 flex items-center gap-2">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                              <span className="text-white text-xs font-medium">{slot.label} uploaded</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDocs(prev => ({ ...prev, [slot.key]: null }));
-                                setPreviews(prev => ({ ...prev, [slot.key]: null }));
-                              }}
-                              className="absolute top-2 right-2 p-1.5 rounded-full bg-black/40 text-white hover:bg-black/60 transition"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div
-                            onClick={() => fileInputRefs.current[slot.key]?.click()}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={handleDrop(slot.key)}
-                            className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 cursor-pointer hover:border-blue-300 hover:bg-blue-50/30 transition-all group-hover:shadow-sm"
-                          >
-                            <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
-                              <Camera className="w-5 h-5 text-blue-600" />
-                            </div>
-                            <p className="text-sm text-slate-600 font-medium">{slot.description}</p>
-                            <p className="text-xs text-slate-400">Click to upload or drag & drop</p>
-                          </div>
-                        )}
-
-                        <input
-                          ref={(el) => { fileInputRefs.current[slot.key] = el; }}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) handleFileSelect(slot.key, file);
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  {error && (
-                    <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
-                      <p className="text-sm text-red-600">{error}</p>
+                return (
+                  <div key={slot.key}>
+                    <div className="mb-2 flex items-center gap-2">
+                      <Icon className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                      <span className="text-sm font-semibold text-slate-800">{slot.label}</span>
+                      {slot.required && (
+                        <span className="text-rose-600" aria-label="required">
+                          *
+                        </span>
+                      )}
                     </div>
-                  )}
-                </>
-              )}
+
+                    {preview ? (
+                      <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        <img
+                          src={preview}
+                          alt={`${slot.label} preview`}
+                          className="h-40 w-full object-cover"
+                        />
+                        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-3 py-2">
+                          <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Uploaded
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocs((prev) => ({ ...prev, [slot.key]: null }));
+                              setPreviews((prev) => ({ ...prev, [slot.key]: null }));
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                            aria-label={`Remove ${slot.label}`}
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRefs.current[slot.key]?.click()}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={handleDrop(slot.key)}
+                        className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition-colors hover:border-blue-400 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                      >
+                        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+                          <Camera className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-sm font-medium text-slate-700">
+                          {slot.description}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Choose a file, or drag and drop an image
+                        </span>
+                      </button>
+                    )}
+
+                    <input
+                      ref={(element) => {
+                        fileInputRefs.current[slot.key] = element;
+                      }}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) handleFileSelect(slot.key, file);
+                      }}
+                    />
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Footer */}
-            {!isApproved && !isPending && (
-              <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-4 flex items-center justify-end gap-3">
-                <button
-                  onClick={onClose}
-                  className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                  className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/25 disabled:opacity-50 transition-all flex items-center gap-2"
-                >
-                  {submitting ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-4 h-4" />
-                      Submit for Verification
-                    </>
-                  )}
-                </button>
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+                <p className="text-xs font-medium leading-relaxed text-rose-800">{error}</p>
               </div>
             )}
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+          </>
+        )}
+      </div>
+    </ModernModal>
   );
 }

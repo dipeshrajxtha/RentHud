@@ -7,7 +7,7 @@ export interface CreateMaintenanceInput {
   propertyId?: string;
   unitId?: string;
   category: string;
-  urgency?: 'Emergency' | 'High' | 'Normal' | 'Low';
+  urgency?: 'Emergency' | 'High' | 'Normal' | 'Medium' | 'Low';
   title: string;
   description: string;
   preferredTimeWindow?: string;
@@ -17,6 +17,14 @@ export interface UpdateMaintenanceInput {
   status?: 'Reported' | 'Scheduled' | 'In Progress' | 'Resolved';
   assignedContractor?: string;
   scheduledDate?: string;
+}
+
+function normalizeUrgency(raw?: string): 'Emergency' | 'High' | 'Normal' | 'Low' {
+  if (raw === 'Emergency' || raw === 'High' || raw === 'Normal' || raw === 'Low') {
+    return raw;
+  }
+  if (raw === 'Medium') return 'Normal';
+  return 'Normal';
 }
 
 export async function createMaintenanceTicket(
@@ -75,7 +83,7 @@ export async function createMaintenanceTicket(
       unit_id: unitId ?? null,
       reported_by_id: userId,
       category: input.category,
-      urgency: input.urgency ?? 'Normal',
+      urgency: normalizeUrgency(input.urgency),
       title: input.title,
       description: input.description,
       preferred_time_window: input.preferredTimeWindow ?? null,
@@ -84,7 +92,16 @@ export async function createMaintenanceTicket(
     .returningAll()
     .execute();
 
-  return formatTicket(ticket, prop.title);
+  const unitRow = unitId
+    ? await db.selectFrom('property_units').select('unit_identifier').where('id', '=', unitId).executeTakeFirst()
+    : undefined;
+  const userRow = await db.selectFrom('users').select('name').where('id', '=', userId).executeTakeFirst();
+
+  return formatTicket({
+    ...ticket,
+    unit_identifier: unitRow?.unit_identifier ?? 'Unit',
+    reporter_name: userRow?.name ?? 'Tenant',
+  }, prop.title);
 }
 
 export async function getMaintenanceTickets(
@@ -189,7 +206,24 @@ export async function updateMaintenanceTicket(
     .returningAll()
     .execute();
 
-  return updated;
+  const enriched = await db
+    .selectFrom('maintenance_requests as m')
+    .innerJoin('properties as p', 'p.id', 'm.property_id')
+    .innerJoin('users as u', 'u.id', 'm.reported_by_id')
+    .leftJoin('property_units as pu', 'pu.id', 'm.unit_id')
+    .select([
+      'p.title as property_title',
+      'pu.unit_identifier',
+      'u.name as reporter_name',
+    ])
+    .where('m.id', '=', ticketId)
+    .executeTakeFirst();
+
+  return formatTicket({
+    ...updated,
+    unit_identifier: enriched?.unit_identifier ?? 'General Building',
+    reporter_name: enriched?.reporter_name ?? 'Resident',
+  }, enriched?.property_title ?? 'Property');
 }
 
 function formatTicket(t: any, propertyTitle: string) {
@@ -200,6 +234,7 @@ function formatTicket(t: any, propertyTitle: string) {
     propertyTitle,
     unitId: t.unit_id,
     unitIdentifier: t.unit_identifier ?? 'Unit',
+    reportedBy: t.reporter_name ?? 'Resident',
     category: t.category,
     urgency: t.urgency,
     title: t.title,
@@ -207,9 +242,9 @@ function formatTicket(t: any, propertyTitle: string) {
     status: t.status,
     preferredTimeWindow: t.preferred_time_window,
     assignedContractor: t.assigned_contractor,
-    scheduledDate: t.scheduled_date,
-    createdAt: t.created_at,
-    updatedAt: t.updated_at,
+    scheduledDate: t.scheduled_date ? new Date(t.scheduled_date).toISOString().split('T')[0] : null,
+    createdAt: t.created_at ? new Date(t.created_at).toISOString() : new Date().toISOString(),
+    updatedAt: t.updated_at ? new Date(t.updated_at).toISOString() : new Date().toISOString(),
   };
 }
 

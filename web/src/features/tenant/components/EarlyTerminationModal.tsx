@@ -9,12 +9,11 @@
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, AlertTriangle, Calendar, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Calendar, CheckCircle2, ShieldAlert } from 'lucide-react';
 import type { LeaseAgreement } from '@/types/tenant';
 import { useAuth } from '@/features/auth/AuthContext';
 import { tenantService } from '@/features/tenant/tenant.service';
-import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill } from '@/components/ui';
+import { FormInput, FormSelect, FormTextarea, ShimmerButton, StatusPill, ModernModal } from '@/components/ui';
 
 interface EarlyTerminationModalProps {
   lease: LeaseAgreement | null;
@@ -49,6 +48,7 @@ export function EarlyTerminationModal({
   const [acknowledged, setAcknowledged] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!lease) return null;
 
@@ -56,79 +56,81 @@ export function EarlyTerminationModal({
     e.preventDefault();
     if (isSubmitting || !acknowledged) return;
     setIsSubmitting(true);
+    setErrorMsg(null);
 
     try {
       const updated = await tenantService.terminateLease(lease.id, reasonCode, narrative, accessToken);
       setSuccess(true);
       onTerminated(updated);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not submit the termination request. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 12 }}
-          className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between p-5 sm:p-6 border-b border-slate-100 bg-slate-50/70">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center text-rose-600 bg-rose-50 border border-rose-200 shadow-sm">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-display font-bold text-slate-900 tracking-tight">
-                    Early Lease Termination
-                  </h2>
-                  <StatusPill variant="danger" size="sm">Critical</StatusPill>
-                </div>
-                <p className="text-xs text-slate-500">{lease.unitIdentifier}, {lease.propertyTitle}</p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-full transition-colors text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
+    <ModernModal
+      isOpen
+      onClose={onClose}
+      maxWidth="lg"
+      title={
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="font-display text-lg font-bold text-slate-950">
+            Early lease termination
+          </span>
+          <StatusPill variant="danger" size="sm">
+            Critical
+          </StatusPill>
+        </div>
+      }
+      subtitle={`${lease.unitIdentifier}, ${lease.propertyTitle}`}
+      footer={
+        success ? (
+          <ShimmerButton variant="primary" size="md" onClick={onClose} className="w-full justify-center">
+            Return to Resident Hub
+          </ShimmerButton>
+        ) : (
+          <>
+            <button type="button" onClick={onClose} className="btn-secondary justify-center">
+              Cancel
             </button>
-          </div>
-
+            <ShimmerButton
+              type="submit"
+              form="termination-form"
+              variant="danger"
+              size="md"
+              disabled={!acknowledged}
+              isLoading={isSubmitting}
+            >
+              Confirm early termination
+            </ShimmerButton>
+          </>
+        )
+      }
+    >
           {success ? (
-            <div className="p-8 text-center space-y-4">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-                className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto bg-emerald-50 border border-emerald-200"
-              >
-                <CheckCircle2 className="w-9 h-9 text-emerald-600" />
-              </motion.div>
-              <h3 className="text-xl font-display font-bold text-slate-900">Termination Recorded</h3>
-              <p className="text-xs leading-relaxed max-w-sm mx-auto text-slate-600">
+            <div className="py-6 text-center space-y-4">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50">
+                <CheckCircle2 className="h-8 w-8 text-emerald-700" aria-hidden="true" />
+              </div>
+              <h3 className="font-display text-xl font-bold text-slate-950">Termination recorded</h3>
+              <p className="mx-auto max-w-sm text-sm leading-relaxed text-slate-600">
                 Your formal early termination request has been registered in the platform audit log.
                 Your landlord ({lease.landlordName}) has been formally notified for key handover and
                 security deposit settlement.
               </p>
-              <div className="pt-2">
-                <ShimmerButton
-                  variant="primary"
-                  size="md"
-                  onClick={onClose}
-                  className="w-full"
-                >
-                  Return to Tenancy Dashboard
-                </ShimmerButton>
-              </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs text-slate-700">
+            <form id="termination-form" onSubmit={handleSubmit} className="space-y-4 text-xs text-slate-700">
+              {errorMsg && (
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+                  {errorMsg}
+                </div>
+              )}
               {/* Summary Card */}
               <div className="p-4 rounded-2xl space-y-2 bg-slate-50 border border-slate-200">
                 <div className="flex justify-between">
@@ -181,9 +183,9 @@ export function EarlyTerminationModal({
               />
 
               {/* Warning Notice */}
-              <div className="p-3.5 rounded-xl space-y-1 text-[11px] bg-amber-50 border border-amber-200 text-amber-800">
-                <div className="flex items-center gap-1.5 font-bold font-display">
-                  <ShieldAlert className="w-4 h-4 text-amber-600" /> Notice Period & Deposit Handover
+              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-[11px] text-amber-900">
+                <div className="flex items-center gap-1.5 font-semibold text-amber-950">
+                  <ShieldAlert className="h-4 w-4 text-amber-700" aria-hidden="true" /> Notice period and deposit handover
                 </div>
                 <p>
                   Per the Tenancy Agreement, standard notice is 35 days. Outstanding electricity, water,
@@ -192,52 +194,31 @@ export function EarlyTerminationModal({
               </div>
 
               {/* Confirmation checkbox */}
-              <label className="flex items-start gap-3 cursor-pointer pt-1 p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition-colors">
-                <div className="relative mt-0.5">
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 transition-colors hover:bg-slate-50 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2">
+                <span className="relative mt-0.5 block h-5 w-5 shrink-0">
                   <input
                     type="checkbox"
                     checked={acknowledged}
                     onChange={(e) => setAcknowledged(e.target.checked)}
-                    className="sr-only peer"
+                    className="peer sr-only"
                   />
-                  <div className="w-5 h-5 rounded-md border-2 border-slate-300 peer-checked:border-rose-500 peer-checked:bg-rose-500 transition-all flex items-center justify-center">
+                  <span className="flex h-5 w-5 items-center justify-center rounded border-2 border-slate-300 transition-colors peer-checked:border-rose-600 peer-checked:bg-rose-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600 peer-focus-visible:ring-offset-2">
                     {acknowledged && (
-                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                      <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     )}
-                  </div>
-                </div>
-                <span className="text-xs leading-normal text-slate-600">
+                  </span>
+                </span>
+                <span className="text-xs leading-relaxed text-slate-700">
                   I understand that submitting this request updates my tenancy status to{' '}
-                  <strong className="text-rose-600">terminated early</strong> and begins the legal handover procedure.
+                  <strong className="font-semibold text-rose-700">terminated early</strong> and begins the legal handover procedure.
                 </span>
               </label>
 
               {/* Actions */}
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
-                >
-                  Cancel
-                </button>
-                <ShimmerButton
-                  type="submit"
-                  variant="danger"
-                  size="md"
-                  disabled={!acknowledged}
-                  isLoading={isSubmitting}
-                  className="flex-1"
-                >
-                  Confirm Early Termination
-                </ShimmerButton>
-              </div>
             </form>
           )}
-        </motion.div>
-      </div>
-    </AnimatePresence>
+    </ModernModal>
   );
 }

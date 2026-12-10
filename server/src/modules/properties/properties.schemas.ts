@@ -211,12 +211,17 @@ export const updatePropertySchema = z
 
 export type UpdatePropertyInput = z.infer<typeof updatePropertySchema>;
 
+const optionalPositiveAreaSchema = z.preprocess(
+  (val) => (val === '' || val === null || val === undefined ? undefined : val),
+  z.coerce.number().positive('Area sqft must be positive').optional()
+);
+
 export const createUnitSchema = z.object({
   unitIdentifier: z.string().trim().min(1, 'Unit identifier is required').max(100),
   floorNumber: z.coerce.number().int().optional().default(1),
   bedrooms: z.coerce.number().int().min(0, 'Bedrooms must be >= 0').optional().default(1),
   bathrooms: z.coerce.number().int().min(0, 'Bathrooms must be >= 0').optional().default(1),
-  areaSqft: z.coerce.number().positive('Area sqft must be positive').optional(),
+  areaSqft: optionalPositiveAreaSchema,
   monthlyRent: z.coerce.number().positive('Monthly rent must be positive'),
   securityDeposit: z.coerce.number().min(0, 'Security deposit must be >= 0').optional().default(0),
   availabilityStatus: z
@@ -232,7 +237,7 @@ export const updateUnitSchema = z.object({
   floorNumber: z.coerce.number().int().optional(),
   bedrooms: z.coerce.number().int().min(0).optional(),
   bathrooms: z.coerce.number().int().min(0).optional(),
-  areaSqft: z.coerce.number().positive().optional(),
+  areaSqft: optionalPositiveAreaSchema,
   monthlyRent: z.coerce.number().positive().optional(),
   securityDeposit: z.coerce.number().min(0).optional(),
   availabilityStatus: z

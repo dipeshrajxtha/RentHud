@@ -50,8 +50,12 @@ const STAGES = [
   { key: 'RESOLVED', label: 'Resolved', desc: 'Completed & signed off' },
 ];
 
+function normalizeStatus(status: string): string {
+  return String(status || 'REPORTED').toUpperCase().replace(/\s+/g, '_');
+}
+
 function getStageIndex(status: string): number {
-  const s = status.toUpperCase();
+  const s = normalizeStatus(status);
   if (s === 'RESOLVED') return 3;
   if (s === 'IN_PROGRESS') return 2;
   if (s === 'SCHEDULED') return 1;
@@ -68,16 +72,17 @@ export function MaintenanceView({
 
   const metrics = useMemo(() => {
     const total = tickets.length;
-    const open = tickets.filter((t) => t.status !== 'RESOLVED').length;
-    const emergency = tickets.filter((t) => t.urgency === 'Emergency' && t.status !== 'RESOLVED').length;
-    const resolved = tickets.filter((t) => t.status === 'RESOLVED').length;
+    const open = tickets.filter((t) => normalizeStatus(t.status) !== 'RESOLVED').length;
+    const emergency = tickets.filter((t) => t.urgency === 'Emergency' && normalizeStatus(t.status) !== 'RESOLVED').length;
+    const resolved = tickets.filter((t) => normalizeStatus(t.status) === 'RESOLVED').length;
     return { total, open, emergency, resolved };
   }, [tickets]);
 
   const filtered = useMemo(() => {
     return tickets.filter((t) => {
-      if (statusFilter === 'OPEN' && t.status === 'RESOLVED') return false;
-      if (statusFilter === 'RESOLVED' && t.status !== 'RESOLVED') return false;
+      const st = normalizeStatus(t.status);
+      if (statusFilter === 'OPEN' && st === 'RESOLVED') return false;
+      if (statusFilter === 'RESOLVED' && st !== 'RESOLVED') return false;
       if (selectedCategory !== 'ALL' && t.category !== selectedCategory) return false;
       return true;
     });
@@ -85,24 +90,25 @@ export function MaintenanceView({
 
   return (
     <div className="space-y-6">
-      {/* ── 1. Header & Dispatch Action ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* ── 1. Architectural Facility SLA Hero & Dispatch Action ── */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-              Premises Care & Repair
+          <div className="mb-1.5 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1565C0]">
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              Premises Care &amp; SLA Dispatch
             </span>
             {lease && (
-              <span className="text-xs text-slate-400 font-medium">
+              <span className="font-mono text-[11px] text-slate-500">
                 · {lease.unitIdentifier}, {lease.propertyTitle}
               </span>
             )}
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            Maintenance & Work Orders
+          <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#0B1B2B] sm:text-3xl">
+            Maintenance &amp; work orders
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Submit repair requests, track technician dispatch, and monitor resolution timelines
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Four-stage resolution workflow from issue logging to contractor arrival and resident sign-off.
           </p>
         </div>
 
@@ -112,9 +118,9 @@ export function MaintenanceView({
           disabled={!lease}
           onClick={onOpenNewTicketModal}
           leftIcon={<Plus className="w-4 h-4" />}
-          className="self-start sm:self-center font-bold shadow-sm cursor-pointer"
+          className="self-start sm:self-center shrink-0"
         >
-          New Maintenance Request
+          Log Repair Request
         </ShimmerButton>
       </div>
 
@@ -130,7 +136,7 @@ export function MaintenanceView({
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900">{metrics.open}</div>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
+          <span className="text-[11px] text-slate-500 mt-0.5 block">
             Awaiting landlord / contractor action
           </span>
         </div>
@@ -141,7 +147,7 @@ export function MaintenanceView({
               Urgent / Emergency
             </span>
             <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-              metrics.emergency > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-400'
+              metrics.emergency > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-slate-500'
             }`}>
               <AlertTriangle className="w-4 h-4" />
             </div>
@@ -149,7 +155,7 @@ export function MaintenanceView({
           <div className={`text-2xl font-extrabold ${metrics.emergency > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
             {metrics.emergency}
           </div>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
+          <span className="text-[11px] text-slate-500 mt-0.5 block">
             Response SLA within 4 hours
           </span>
         </div>
@@ -164,7 +170,7 @@ export function MaintenanceView({
             </div>
           </div>
           <div className="text-2xl font-extrabold text-emerald-700">{metrics.resolved}</div>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
+          <span className="text-[11px] text-slate-500 mt-0.5 block">
             Completed satisfactorily
           </span>
         </div>
@@ -179,7 +185,7 @@ export function MaintenanceView({
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900">{metrics.total}</div>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">
+          <span className="text-[11px] text-slate-500 mt-0.5 block">
             Lifetime premises work orders
           </span>
         </div>
@@ -242,7 +248,8 @@ export function MaintenanceView({
       ) : (
         <div className="grid gap-5">
           {filtered.map((item) => {
-            const isResolved = item.status === 'RESOLVED';
+            const normStatus = normalizeStatus(item.status);
+            const isResolved = normStatus === 'RESOLVED';
             const stageIndex = getStageIndex(item.status);
             const CatIcon = CATEGORY_ICONS[item.category] || Wrench;
 
@@ -320,7 +327,7 @@ export function MaintenanceView({
                     <div className="shrink-0 self-start">
                       <StatusPill
                         variant={
-                          isResolved ? 'success' : item.status === 'IN_PROGRESS' ? 'info' : 'warning'
+                          isResolved ? 'success' : normStatus === 'IN_PROGRESS' ? 'info' : 'warning'
                         }
                         size="md"
                         icon={
@@ -331,7 +338,7 @@ export function MaintenanceView({
                           )
                         }
                       >
-                        {item.status.replace('_', ' ')}
+                        {normStatus.replace('_', ' ')}
                       </StatusPill>
                     </div>
                   </div>
@@ -344,7 +351,7 @@ export function MaintenanceView({
                   {/* ── 4-Stage Lifecycle Stepper ── */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/50 border border-slate-100/80">
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Resolution Progress
                       </span>
                       <span className="text-xs font-semibold text-slate-600">
@@ -384,12 +391,12 @@ export function MaintenanceView({
                                     ? 'text-blue-600'
                                     : isDone
                                     ? 'text-slate-900'
-                                    : 'text-slate-400'
+                                    : 'text-slate-500'
                                 }`}
                               >
                                 {stg.label}
                               </span>
-                              <span className="text-[10px] text-slate-400 hidden sm:block">
+                              <span className="text-[11px] text-slate-500 hidden sm:block">
                                 {stg.desc}
                               </span>
                             </div>
@@ -413,7 +420,7 @@ export function MaintenanceView({
                       )}
                       {item.preferredTimeWindow && (
                         <div className="flex items-center gap-2 text-slate-600">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                           <span>Tenant Access Preference: {item.preferredTimeWindow}</span>
                         </div>
                       )}
@@ -429,7 +436,7 @@ export function MaintenanceView({
                   )}
 
                   {/* Card Footer */}
-                  <div className="flex items-center justify-between text-[11px] pt-3 text-slate-400 border-t border-slate-100">
+                  <div className="flex items-center justify-between text-[11px] pt-3 text-slate-500 border-t border-slate-100">
                     <span>
                       Reported on {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
                     </span>

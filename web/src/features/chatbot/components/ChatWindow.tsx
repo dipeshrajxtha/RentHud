@@ -5,7 +5,6 @@ import {
   X,
   Minus,
   RotateCcw,
-  Sparkles,
   Bot,
   AlertCircle,
   Wrench,
@@ -38,34 +37,34 @@ const MODE_CONFIG: Record<
   { label: string; icon: React.ElementType; bg: string; text: string }
 > = {
   discovery: {
-    label: 'Property Discovery',
+    label: 'Property discovery',
     icon: Compass,
-    bg: 'bg-indigo-50 border-indigo-200',
-    text: 'text-indigo-700',
+    bg: 'bg-blue-50 border-blue-200',
+    text: 'text-blue-800',
   },
   tenant_support: {
-    label: 'Tenant Support',
+    label: 'Tenant support',
     icon: HeartHandshake,
     bg: 'bg-emerald-50 border-emerald-200',
-    text: 'text-emerald-700',
+    text: 'text-emerald-800',
   },
   maintenance: {
-    label: 'Maintenance Assistant',
+    label: 'Maintenance assistant',
     icon: Wrench,
     bg: 'bg-amber-50 border-amber-200',
-    text: 'text-amber-700',
+    text: 'text-amber-800',
   },
   financial: {
-    label: 'Rent & Payments',
+    label: 'Rent and payments',
     icon: CreditCard,
-    bg: 'bg-purple-50 border-purple-200',
-    text: 'text-purple-700',
+    bg: 'bg-slate-100 border-slate-200',
+    text: 'text-slate-700',
   },
   general: {
-    label: 'RentHub AI',
-    icon: Sparkles,
+    label: 'RentHub assistant',
+    icon: Bot,
     bg: 'bg-blue-50 border-blue-200',
-    text: 'text-blue-700',
+    text: 'text-blue-800',
   },
 };
 
@@ -127,24 +126,23 @@ export function ChatWindow({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 15 }}
       transition={{ duration: 0.2 }}
-      className="fixed bottom-20 right-4 sm:right-6 w-[92vw] sm:w-[420px] h-[600px] max-h-[85vh] bg-white rounded-2xl border border-slate-200/90 shadow-2xl flex flex-col overflow-hidden z-50 select-none font-sans"
+      className="fixed bottom-20 right-4 z-50 flex h-[600px] max-h-[85vh] w-[92vw] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white font-sans shadow-2xl sm:right-6 sm:w-[420px]"
     >
       {/* ── Header ────────────────────────────────────────── */}
-      <div className="px-4 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white flex items-center justify-between shrink-0 shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="relative w-8 h-8 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white border border-white/30">
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 border-2 border-blue-600 rounded-full" />
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[#0B1B2B] text-white">
+            <Bot className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-bold leading-tight">RentHub Assistant</h3>
-            </div>
-            <div className="flex items-center gap-1 mt-0.5">
+          <div className="min-w-0">
+            <h3 className="truncate font-heading text-sm font-bold leading-tight text-[#0B1B2B]">
+              RentHub Assistant
+            </h3>
+            <div className="mt-0.5 flex items-center gap-1">
               <span
-                className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-white/20 text-white/95 border border-white/20`}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${activeModeConfig.bg} ${activeModeConfig.text}`}
               >
-                <ModeIcon className="w-2.5 h-2.5" />
+                <ModeIcon className="h-3 w-3" aria-hidden="true" />
                 <span>{activeModeConfig.label}</span>
               </span>
             </div>
@@ -152,30 +150,33 @@ export function ChatWindow({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1 text-white/80">
+        <div className="flex shrink-0 items-center gap-0.5 text-slate-500">
           <button
             type="button"
             onClick={onResetChat}
-            title="Start New Conversation"
-            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-white/15 hover:text-white transition-colors"
+            aria-label="Start a new conversation"
+            title="Start a new conversation"
+            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={onMinimize}
+            aria-label="Minimize assistant"
             title="Minimize"
-            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-white/15 hover:text-white transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close assistant"
             title="Close"
-            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-white/15 hover:text-white transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -251,7 +252,7 @@ export function ChatWindow({
                           key={pIdx}
                           type="button"
                           onClick={() => onSendMessage(prompt)}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 border border-slate-200 hover:border-blue-200 transition-all shadow-2xs text-left"
+                          className="min-h-9 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-left text-[11px] font-medium text-slate-700 shadow-xs transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                         >
                           {prompt}
                         </button>
@@ -266,7 +267,7 @@ export function ChatWindow({
 
         {/* Typing indicator */}
         {loading && (
-          <div className="flex items-center gap-2 text-slate-400 pl-1">
+          <div className="flex items-center gap-2 text-slate-500 pl-1">
             <div className="w-6 h-6 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
               <Bot className="w-3.5 h-3.5" />
             </div>
@@ -280,8 +281,11 @@ export function ChatWindow({
 
         {/* Error notice */}
         {error && (
-          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1">{error}</span>
           </div>
         )}
@@ -303,20 +307,21 @@ export function ChatWindow({
                 ? `${userName ? userName.split(' ')[0] + ': ' : ''}Ask about your rent, report maintenance, or find properties...`
                 : `${userName ? userName.split(' ')[0] + ': ' : ''}Describe your ideal rental (e.g., 2 BHK in Baneshwor under 25k)...`
             }
-            className="flex-1 bg-transparent border-0 outline-none resize-none text-xs sm:text-[13px] text-slate-800 placeholder-slate-400 px-2 py-1 max-h-[100px] leading-relaxed"
+            className="flex-1 bg-transparent border-0 outline-none resize-none text-xs sm:text-[13px] text-slate-800 placeholder-slate-500 px-2 py-1 max-h-[100px] leading-relaxed"
           />
           <button
             type="button"
             onClick={handleSend}
             disabled={!inputText.trim() || loading}
-            className="w-8 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shrink-0 transition-all disabled:opacity-40 disabled:hover:bg-blue-600 shadow-xs"
+            aria-label="Send message"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-40 disabled:hover:bg-blue-700"
           >
-            <Send className="w-4 h-4" />
+            <Send className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 px-1">
-          <span>RentHub AI Assistant</span>
-          <span>For urgent danger, dial 100/101</span>
+        <div className="mt-1.5 flex items-center justify-between px-1 text-[11px] text-slate-500">
+          <span>RentHub assistant</span>
+          <span>For urgent danger, dial 100 or 101</span>
         </div>
       </div>
     </motion.div>

@@ -1,3 +1,5 @@
+import { useCallback, useId, useRef, type KeyboardEvent } from 'react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 export interface FilterTab {
@@ -11,42 +13,51 @@ export interface FilterTabsProps {
   activeId: string;
   onChange: (id: string) => void;
   className?: string;
-  /** Color accent: 'blue' (default), 'indigo', 'violet' */
+  /** Kept for API compatibility. All tabs now use the product blue / navy accent. */
   accent?: 'blue' | 'indigo' | 'violet';
 }
 
-const ACCENT_STYLES = {
-  blue: {
-    active: 'bg-blue-600 text-white shadow-sm shadow-blue-200',
-    badge: 'bg-blue-500 text-white',
-  },
-  indigo: {
-    active: 'bg-indigo-500 text-white shadow-sm shadow-indigo-200',
-    badge: 'bg-indigo-500 text-white',
-  },
-  violet: {
-    active: 'bg-violet-600 text-white shadow-sm shadow-violet-200',
-    badge: 'bg-violet-500 text-white',
-  },
-};
-
 /**
- * FilterTabs — segmented tab switcher with optional counts.
- * Replaces hand-styled filter pill bars for consistency.
+ * FilterTabs — accessible segmented tab switcher with spring layoutId highlight and optional counts.
  */
 export function FilterTabs({
   tabs,
   activeId,
   onChange,
   className,
-  accent = 'blue',
 }: FilterTabsProps) {
-  const styles = ACCENT_STYLES[accent];
+  const listRef = useRef<HTMLDivElement>(null);
+  const pillId = useId();
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const currentIndex = tabs.findIndex((tab) => tab.id === activeId);
+      if (currentIndex < 0) return;
+
+      let nextIndex = currentIndex;
+      if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = tabs.length - 1;
+      else return;
+
+      event.preventDefault();
+      const nextTab = tabs[nextIndex];
+      onChange(nextTab.id);
+      const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      buttons?.[nextIndex]?.focus();
+    },
+    [activeId, onChange, tabs]
+  );
 
   return (
     <div
+      ref={listRef}
+      role="tablist"
+      aria-label="Filter results"
+      onKeyDown={handleKeyDown}
       className={cn(
-        'inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs',
+        'inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/90 p-1 text-xs scrollbar-none',
         className
       )}
     >
@@ -56,25 +67,36 @@ export function FilterTabs({
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'px-3 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap',
-              isActive
-                ? cn(styles.active, 'font-semibold')
-                : 'text-slate-500 hover:text-slate-700 hover:bg-white'
+              'relative inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3.5 py-1.5 font-heading font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2196F3] focus-visible:ring-offset-1 sm:min-h-9 cursor-pointer',
+              isActive ? 'text-[#0B1B2B]' : 'text-slate-600 hover:text-[#0B1B2B]'
             )}
           >
-            {tab.label}
-            {tab.count !== undefined && tab.count > 0 && (
-              <span
-                className={cn(
-                  'ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md text-[10px] font-bold',
-                  isActive ? styles.badge : 'bg-slate-200 text-slate-600'
-                )}
-              >
-                {tab.count}
-              </span>
+            {isActive && (
+              <motion.span
+                layoutId={`filter-pill-${pillId}`}
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-lg bg-white border border-slate-200/80 shadow-xs"
+                aria-hidden="true"
+              />
             )}
+            <span className="relative z-10 inline-flex items-center">
+              {tab.label}
+              {tab.count !== undefined && tab.count > 0 ? (
+                <span
+                  className={cn(
+                    'ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-md px-1 font-mono text-[11px] font-bold tabular-nums',
+                    isActive ? 'bg-blue-50 text-[#1565C0]' : 'bg-slate-200/80 text-slate-600'
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </span>
           </button>
         );
       })}

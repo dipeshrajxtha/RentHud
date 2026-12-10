@@ -279,7 +279,20 @@ ${extra ? `\n[ADDITIONAL CONTEXT]\n${extra}` : ''}`;
       return `I would be happy to draft a clear, polite, and professional message for your landlord. What is the main subject you would like to discuss (e.g., rent extension, maintenance update, lease renewal, or move-out notice)?`;
     }
 
-    // 6. Future Accommodation Planning
+    // 6. Rent Evaluation & Pricing
+    if (
+      text.includes('evaluate') ||
+      text.includes('valuation') ||
+      text.includes('estimate') ||
+      text.includes('fair rent') ||
+      text.includes('market rate') ||
+      text.includes('property rent') ||
+      text.includes('how much rent')
+    ) {
+      return `I can help you evaluate fair monthly rent for your property in Nepal.\n\nTypical Kathmandu Valley benchmarks:\n- **1 BHK / Studio:** NPR 14,000 – 25,000 / month\n- **2 BHK Flat / Apartment:** NPR 22,000 – 45,000 / month\n- **3+ BHK Residence:** NPR 36,000 – 75,000+ / month\n\nShare your **neighborhood/city**, **number of bedrooms**, **furnishing state**, and **parking or water backup** so I can give you a tailored range.`;
+    }
+
+    // 7. Future Accommodation Planning
     if (
       text.includes('moving out') ||
       text.includes('find a bigger place') ||
@@ -287,10 +300,10 @@ ${extra ? `\n[ADDITIONAL CONTEXT]\n${extra}` : ''}`;
       text.includes('terminate lease') ||
       text.includes('renew')
     ) {
-      return `Whether you are planning to renew your tenancy or transition to a new home, RentHub is here to assist.\n\nIf you are planning to move, remember that standard leases in Nepal typically require **30 days' advance notice** to ensure your security deposit is smoothly returned. If you are looking for your next property, I can also help you explore available listings matching your new preferences.\n\nWhat are your plans for your next accommodation?`;
+      return `Whether you are planning to renew your tenancy or transition to a new home, RentHub is here to assist.\n\nIf you are planning to move, remember that standard leases in Nepal typically require **35 days' advance written notice** (§ 390) to ensure your security deposit is smoothly returned. If you are looking for your next property, I can also help you explore available listings matching your preferences.\n\nWhat are your plans for your next accommodation?`;
     }
 
-    // 7. Property Discovery Follow-up
+    // 8. Property Discovery Follow-up
     if (
       text.includes('kathmandu') ||
       text.includes('lalitpur') ||
@@ -304,15 +317,22 @@ ${extra ? `\n[ADDITIONAL CONTEXT]\n${extra}` : ''}`;
       text.includes('looking for') ||
       text.includes('find')
     ) {
-      return `I can help you find available properties in our real RentHub database! I'm searching matching listings with verified details and actual rental prices. Let me show you the current options.`;
+      return `I can help you find available properties in our RentHub database! Tell me your preferred **neighborhood**, **budget (NPR)**, and **number of bedrooms** to pull live listings.`;
     }
 
-    // 8. General Greeting / Assistance
+    // 9. Context-aware general fallback (never repeat generic greeting if conversation already started)
+    const isGreetingOnly = /^(hi|hello|hey|namaste|greetings|help)\b[.!?]*$/i.test(lastUserMessage.trim());
+    const userTurnCount = messages.filter((m) => m.role === 'user').length;
+
+    if (!isGreetingOnly && userTurnCount >= 1 && lastUserMessage.trim().length > 0) {
+      return `I understand you are asking about **"${lastUserMessage.trim()}"**.\n\nHere is how I can directly assist you on RentHub right now:\n- **Property Search:** Tell me your city, BHK count, and budget in NPR.\n- **Rent Valuation:** Share your area, bedrooms, and furnishing for a market benchmark.\n- **Tenancy & Maintenance:** Report a plumbing/electrical issue, draft a notice to your landlord, or ask about KYC verification & digital lease signing.\n\nCould you share a few more specifics so I can help right away?`;
+    }
+
     if (userContext?.activeTenancy) {
-      return `Hello ${userContext.userName || 'there'}! I am your RentHub AI Assistant.\n\nI see you are currently residing at **${userContext.activeTenancy.propertyTitle} (${userContext.activeTenancy.unitIdentifier})** with landlord **${userContext.activeTenancy.landlordName}**.\n\nHow can I support your tenancy today? I can help you with:\n- Submitting maintenance requests\n- Inquiring about rent payments or financial arrangements\n- Drafting communications to your landlord\n- Planning future accommodation moves`;
+      return `Hello ${userContext.userName || 'there'}! I am your RentHub Assistant.\n\nI see you are residing at **${userContext.activeTenancy.propertyTitle} (${userContext.activeTenancy.unitIdentifier})** with landlord **${userContext.activeTenancy.landlordName}**.\n\nHow can I support your tenancy today? I can help with:\n- Submitting maintenance requests\n- Inquiring about rent payments or financial arrangements\n- Drafting communications to your landlord\n- Evaluating fair rents or planning future accommodation moves`;
     }
 
-    return `Hello! I am the RentHub AI Assistant. I can help you discover ideal rental properties in Nepal, or provide ongoing support for your tenancy.\n\nWhat kind of accommodation or assistance are you looking for today?`;
+    return `Hello! I am the RentHub Assistant. I can help you evaluate property rents, discover verified rental homes in Nepal, or guide your tenancy workflows.\n\nWhat would you like help with today?`;
   }
 }
 

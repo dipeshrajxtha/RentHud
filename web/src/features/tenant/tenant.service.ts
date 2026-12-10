@@ -129,7 +129,7 @@ export const tenantService = {
             availableUnitsCount: p.availableUnitsCount ?? p.units?.length ?? 1,
             minMonthlyRent: p.minMonthlyRent ?? (p.units?.[0]?.monthlyRent || 0),
             maxMonthlyRent: p.maxMonthlyRent ?? (p.units?.[0]?.monthlyRent || 0),
-            coverPhotoUrl: p.coverPhotoUrl ?? (p.photos?.[0]?.url || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80'),
+            coverPhotoUrl: p.coverPhotoUrl ?? (p.photos?.[0]?.url || '/placeholder.png'),
             photos: Array.isArray(p.photos) && p.photos.length > 0
               ? p.photos
               : (p.coverPhotoUrl ? [{ id: '0', url: p.coverPhotoUrl, isCover: true }] : []),
@@ -245,7 +245,7 @@ export const tenantService = {
             availableUnitsCount: p.availableUnitsCount ?? p.units?.length ?? 1,
             minMonthlyRent: p.minMonthlyRent ?? 0,
             maxMonthlyRent: p.maxMonthlyRent ?? 0,
-            coverPhotoUrl: p.coverPhotoUrl ?? (p.photos?.[0]?.url || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80'),
+            coverPhotoUrl: p.coverPhotoUrl ?? (p.photos?.[0]?.url || '/placeholder.png'),
             photos: p.photos ?? [],
             amenities: p.amenities ?? [],
             units: (p.units ?? []).map((u: any) => ({
@@ -700,10 +700,10 @@ export const tenantService = {
             unitIdentifier: m.unitIdentifier ?? 'Unit',
             propertyTitle: m.propertyTitle,
             category: m.category,
-            urgency: m.urgency,
+            urgency: m.urgency === 'Medium' ? 'Normal' : m.urgency,
             title: m.title,
             description: m.description,
-            status: m.status?.toUpperCase() || 'REPORTED',
+            status: (String(m.status || 'REPORTED').toUpperCase().replace(/\s+/g, '_') as MaintenanceRequest['status']),
             preferredTimeWindow: m.preferredTimeWindow ?? 'Flexible (9:00 AM – 5:00 PM)',
             createdAt: m.createdAt,
             scheduledDate: m.scheduledDate ?? undefined,
@@ -764,13 +764,13 @@ export const tenantService = {
     return {
       id: t.id,
       tenancyId: t.tenancyId,
-      unitIdentifier: data.unitIdentifier,
-      propertyTitle: data.propertyTitle,
+      unitIdentifier: t.unitIdentifier || data.unitIdentifier,
+      propertyTitle: t.propertyTitle || data.propertyTitle,
       category: data.category,
-      urgency: data.urgency,
+      urgency: (t.urgency === 'Medium' ? 'Normal' : t.urgency) || data.urgency,
       title: data.title,
       description: data.description,
-      status: 'REPORTED',
+      status: (String(t.status || 'REPORTED').toUpperCase().replace(/\s+/g, '_') as MaintenanceRequest['status']),
       preferredTimeWindow: data.preferredTimeWindow ?? 'Flexible (9:00 AM – 5:00 PM)',
       createdAt: t.createdAt || new Date().toISOString(),
     };
