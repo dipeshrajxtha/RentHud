@@ -47,29 +47,40 @@ function copyFilteredDir(srcDir, destDir, shouldExclude) {
   }
 }
 
+function findPackageJsonUpward(pkgName, startDir) {
+  const segments = pkgName.split('/');
+  let current = path.resolve(startDir);
+  while (true) {
+    const candidate = path.join(current, 'node_modules', ...segments, 'package.json');
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+    const parent = path.dirname(current);
+    if (parent === current || !current.startsWith(ROOT)) {
+      break;
+    }
+    current = parent;
+  }
+  return null;
+}
+
 function collectRuntimePackages(serverPkgJson) {
   const rootNm = path.join(SERVER_DIR, 'node_modules');
   const queue = Object.keys(serverPkgJson.dependencies || {}).map((name) => ({
     name,
     fromDir: SERVER_DIR,
+    optional: false,
   }));
 
   const visitedDirs = new Set();
   const resolvedList = [];
 
   while (queue.length > 0) {
-    const { name, fromDir } = queue.shift();
-    let pkgJsonPath;
-    try {
-      const req = createRequire(path.join(fromDir, 'package.json'));
-      pkgJsonPath = req.resolve(`${name}/package.json`);
-    } catch {
-      try {
-        const reqFallback = createRequire(path.join(SERVER_DIR, 'package.json'));
-        pkgJsonPath = reqFallback.resolve(`${name}/package.json`);
-      } catch {
-        continue;
-      }
+    const { name, fromDir, optional } = queue.shift();
+    const pkgJsonPath = findPackageJsonUpward(name, fromDir) || findPackageJsonUpward(name, SERVER_DIR);
+    if (!pkgJsonPath) {
+      if (optional) continue;
+      throw new Error(`Missing required server runtime dependency "${name}" (searched from ${fromDir})`);
     }
 
     const realPkgJson = fs.realpathSync(pkgJsonPath);
@@ -80,18 +91,17 @@ function collectRuntimePackages(serverPkgJson) {
     // Map package location relative to server/node_modules; if outside, hoist directly into server/node_modules
     let relFromNm = path.relative(rootNm, pkgDir);
     if (relFromNm.startsWith('..') || path.isAbsolute(relFromNm)) {
-      relFromNm = name;
+      relFromNm = path.join(...name.split('/'));
     }
 
     resolvedList.push({ pkgDir, relDest: relFromNm });
 
     const manifest = JSON.parse(fs.readFileSync(realPkgJson, 'utf8'));
-    const subDeps = {
-      ...(manifest.dependencies || {}),
-      ...(manifest.optionalDependencies || {}),
-    };
-    for (const subName of Object.keys(subDeps)) {
-      queue.push({ name: subName, fromDir: pkgDir });
+    for (const subName of Object.keys(manifest.dependencies || {})) {
+      queue.push({ name: subName, fromDir: pkgDir, optional: false });
+    }
+    for (const subName of Object.keys(manifest.optionalDependencies || {})) {
+      queue.push({ name: subName, fromDir: pkgDir, optional: true });
     }
   }
 

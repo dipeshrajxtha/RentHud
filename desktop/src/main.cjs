@@ -6,16 +6,19 @@ const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
 
+app.setName('RentHub');
+if (process.env.RENTHUB_USER_DATA_DIR) {
+  app.setPath('userData', path.resolve(process.env.RENTHUB_USER_DATA_DIR));
+}
+if (process.platform === 'win32') {
+  app.setAppUserModelId('np.edu.pcps.renthub.desktop');
+}
+
 // Single-instance guard so opening a second copy focuses the running window
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
   process.exit(0);
-}
-
-app.setName('RentHub');
-if (process.platform === 'win32') {
-  app.setAppUserModelId('np.edu.pcps.renthub.desktop');
 }
 
 const isPackaged = app.isPackaged;
@@ -272,10 +275,18 @@ function stopBackend() {
     });
 
     try {
-      proc.kill('SIGTERM');
+      if (proc.connected) {
+        proc.send('shutdown');
+      } else {
+        proc.kill('SIGTERM');
+      }
     } catch {
-      clearTimeout(timer);
-      resolve();
+      try {
+        proc.kill('SIGTERM');
+      } catch {
+        clearTimeout(timer);
+        resolve();
+      }
     }
   });
 }
@@ -300,6 +311,7 @@ function startBackendServer() {
         RENTHUB_ENV_FILE: envFilePath,
         RENTHUB_PORT: String(port),
       },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
     });
 
@@ -472,6 +484,7 @@ function buildAppMenu() {
 
 async function launchApplicationFlow() {
   ensureAppDirectories();
+  ensureJwtSecretsInEnv();
   const win = createMainWindow();
 
   const dbCheck = await runDbTool('status');

@@ -44,6 +44,13 @@
         ]
       },
       {
+        "from": "build-resources/server/node_modules",
+        "to": "server/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
         "from": "build-resources/web-dist",
         "to": "web-dist",
         "filter": [

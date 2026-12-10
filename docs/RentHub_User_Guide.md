@@ -8,7 +8,7 @@ This guide explains how to install and run **RentHub**, and how to use each part
 
 ## Contents
 
-- **Part 1: Installing and running**
+- **Part 1: Installing and running (Source / Development)**
   - 1.1 Requirements
   - 1.2 Set up
   - 1.3 Start
@@ -16,6 +16,11 @@ This guide explains how to install and run **RentHub**, and how to use each part
   - 1.5 Things to try
   - 1.6 Features that need outside accounts
   - 1.7 Troubleshooting
+- **Part 1B: Windows Desktop Edition (`RentHub-Setup.exe` & `RentHub-Portable.exe`)**
+  - 1B.1 Windows Installation & Launch
+  - 1B.2 First-Run PostgreSQL 16 + PostGIS 3.4 Configuration
+  - 1B.3 Where Desktop Settings, Logs & Uploads Are Stored
+  - 1B.4 Uninstalling & Rebuilding Installers
 - **Part 2: Using RentHub**
   - 2.1 Roles
   - 2.2 Getting started and identity verification (KYC)
@@ -156,6 +161,48 @@ The login page (`http://localhost:5173/login`) supports **Google OAuth** and **c
 | **`403 KYC_REQUIRED` when applying or publishing listings** | RentHub blocks unverified rental applications and property publishing by design. Submit a KYC document in **Settings** and approve it via the Admin console (`Identity KYC` tab). |
 | **`JWT_SECRET` startup configuration error** | Ensure `JWT_SECRET` and `JWT_REFRESH_SECRET` inside `server/.env` are each at least `16` characters long. |
 | **Start again with an empty database** | Run `docker compose down -v` from the root directory to wipe Docker volumes, then run `docker compose up -d` and `cd server && npm run migrate`. |
+
+---
+
+# Part 1B: Windows Desktop Edition (`RentHub-Setup.exe` & `RentHub-Portable.exe`)
+
+RentHub is also packaged as a native Windows 10/11 desktop application via Electron (`desktop/`), bundling the production React web interface (`web/dist`) and Express 5 backend (`server/dist`) behind a loopback host (`http://127.0.0.1:<port>`).
+
+> **Important Database Prerequisite:** RentHub Desktop preserves the full PostgreSQL + PostGIS spatial and Row Level Security architecture rather than downgrading to an embedded toy database. Therefore, **a reachable PostgreSQL instance with the `postgis` extension enabled** (local PostgreSQL `16+`/`17` service, `docker compose up -d`, or a hosted PostgreSQL/Supabase URI) is required outside the `.exe`. Zero database credentials or `.env` files are bundled inside `RentHub-Setup.exe` or `RentHub-Portable.exe`.
+
+## 1B.1 Windows Installation & Launch
+
+1. **Standard Installer (`desktop/release/RentHub-Setup.exe`):**
+   - Double-click `RentHub-Setup.exe` on Windows 10 or Windows 11 (`x64`).
+   - Follow the per-user NSIS wizard (no administrator elevation required; allows choosing install directory and creates Desktop and Start Menu shortcuts).
+   - Launch **RentHub** from the Start Menu or Desktop shortcut (typical cold start: ~1–2 seconds).
+2. **Portable Executable (`desktop/release/RentHub-Portable.exe`):**
+   - Double-click `RentHub-Portable.exe` directly without installation.
+   - Note: Because the portable archive unpacks ~250 MB (Chromium runtime + Node modules) into `%TEMP%` on every launch, first-run extraction typically takes ~40–45 seconds; `RentHub-Setup.exe` is recommended for everyday use.
+
+## 1B.2 First-Run PostgreSQL Configuration & Migrations
+
+1. On first launch (or whenever PostgreSQL is unreachable), RentHub opens **Database & Environment Setup** (`setup.html`).
+2. Enter either discrete PostgreSQL fields (`Host`, `Port`, `Database`, `Username`, `Password`, `SSL`) or a single `DATABASE_URL` URI, plus optional `GEMINI_API_KEY` and `GOOGLE_CLIENT_ID`.
+3. Click **Test Connection** to verify PostgreSQL and PostGIS availability.
+4. If schema tables are not yet initialized, click **Apply Migrations (00001–00009)** to execute all Kysely migrations directly against your target database.
+5. Click **Save & Launch RentHub** — the desktop shell generates local `JWT_SECRET` and `JWT_REFRESH_SECRET` values into `%APPDATA%\RentHub\renthub.env`, spawns the local Express server (`http://127.0.0.1:<port>`), and opens `/login`. You can reopen this screen anytime via **RentHub -> Database & Configuration...** in the top menu bar.
+
+## 1B.3 Where Desktop Settings, Logs & Uploads Are Stored
+
+- **Configuration (`renthub.env`):** `%APPDATA%\RentHub\renthub.env`
+- **Uploaded Assets (KYC, Property Photos, Signatures):** `%APPDATA%\RentHub\uploads\`
+- **Desktop & API Runtime Logs:** `%APPDATA%\RentHub\logs\renthub-desktop.log`
+
+## 1B.4 Uninstalling & Rebuilding Installers
+
+- **Uninstall:** Remove **RentHub** anytime from Windows **Settings -> Apps -> Installed apps** (`Uninstall RentHub.exe`). User data inside `%APPDATA%\RentHub` is preserved by default unless deleted manually.
+- **Rebuild Windows `.exe` packages from source (`desktop/`):**
+  ```powershell
+  cd desktop
+  npm install
+  npm run dist:win
+  ```
 
 ---
 
